@@ -13,6 +13,14 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Agent ownership
+
+Two agents work in this repo: Claude Code and ChatGPT Codex.
+
+- Issues labelled **`codex`** are owned by ChatGPT Codex. Claude Code must not claim, implement or close them; it may read them for context.
+- Issues without the `codex` label are open to Claude Code.
+- To hand an issue to Codex, add the `codex` label and put **Owner: ChatGPT Codex** at the top of the body.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

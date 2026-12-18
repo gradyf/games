@@ -94,5 +94,19 @@ A player-written rule of the form "if [condition] then [action]" that plays part
 _Avoid_: Script, macro, gambit, auto-pick
 
 **Adaptation**:
-A visible change in the Enemies that counters how the player has been winning. Adaptation and Directives push against each other: the Enemies adapt, the player rewrites Directives, the Enemies adapt again.
+A visible change in the Enemies, expressed as new Traits, that counters how the player has been winning. Adaptation and Directives push against each other: the Enemies adapt, the player rewrites Directives, the Enemies adapt again.
 _Avoid_: Counter, evolution
+
+### The living war
+
+**Army**:
+A faction of Enemies with its own members, Champions and Traits. Armies grow stronger, compete with each other and fight each other, independent of the player.
+_Avoid_: Faction, team, horde
+
+**Champion**:
+An individual Enemy that has been promoted within its Army. It has a name, its own Traits and a memory of its encounters with the Tower, and it persists across Runs.
+_Avoid_: Nemesis, boss, elite, captain
+
+**Trait**:
+A quality gained through Adaptation, held by an Army as a whole or by a single Champion, such as being shielded against piercing shots. Traits can compound during a Run.
+_Avoid_: Mutation, buff, skill
