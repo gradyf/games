@@ -14,6 +14,10 @@ _Avoid_: Game, session, round
 The permanent progress that persists between Runs and makes each new Run stronger.
 _Avoid_: Prestige, persistent upgrades (as the umbrella term)
 
+**Essence**:
+The currency earned from cleared Waves and won Runs, spent on Meta-progression. Never lost.
+_Avoid_: Gems, souls, points
+
 **Tier**:
 A difficulty rung. Winning a Run on a Tier unlocks the next one; higher Tiers have stronger Enemies and introduce new Enemy types.
 _Avoid_: Level, stage, difficulty
@@ -21,12 +25,16 @@ _Avoid_: Level, stage, difficulty
 ### Inside a Run
 
 **Draft**:
-A moment in a Run where the player picks one of three randomly offered upgrades, kept for the rest of that Run.
+A moment in a Run where the player picks one of three randomly offered effects that change how the Tower fights (for example piercing shots or a slowing aura). Each effect can be taken at most once per Run.
 _Avoid_: Card pick, reward choice
 
 **Shop**:
-The fixed set of upgrades the player can buy during a Run, always the same options. Purchases last only for that Run.
+Where the player spends Gold during a Run on repeatable Tower stat increases (damage, attack speed, range, health, regeneration). Always the same options; purchases last only for that Run.
 _Avoid_: Store, market
+
+**Gold**:
+The currency earned by killing Enemies and spent in the Shop. Lost when the Run ends.
+_Avoid_: Coins, cash, money
 
 ### Battlefield
 
@@ -34,8 +42,15 @@ _Avoid_: Store, market
 The single structure the player defends, at the centre of the battlefield. It attacks Enemies automatically; losing it ends the Run.
 _Avoid_: Base, turret, core
 
+**Ability**:
+An action the Tower performs on a cooldown, such as a bomb or a freeze. The player triggers it, or switches it to fire on its own.
+_Avoid_: Skill, spell, power
+
+**Targeting Priority**:
+The player's setting for which Enemy the Tower attacks first: nearest, strongest or fastest.
+
 **Enemy**:
-A hostile unit that approaches the Tower from any direction.
+A hostile unit that approaches the Tower from any direction. Damage it does to the Tower persists for the rest of the Run unless healed.
 _Avoid_: Mob, creep, monster
 
 **Wave**:
