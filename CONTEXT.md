@@ -22,19 +22,42 @@ _Avoid_: Gems, souls, points
 A difficulty rung. Winning a Run on a Tier unlocks the next one; higher Tiers have stronger Enemies and introduce new Enemy types.
 _Avoid_: Level, stage, difficulty
 
+**Mutator**:
+An optional rule change the player switches on before a Run in exchange for a multiplier on the Essence it earns.
+_Avoid_: Modifier, challenge, curse
+
+**Unfolding**:
+The way the game reveals its systems one at a time as the player progresses, so the game itself grows rather than starting with everything visible.
+_Avoid_: Tutorial, feature unlocks
+
+### Cards
+
+**Card**:
+A permanent unlock bought with Essence that can be offered in a Draft. A Card can grant an effect that changes how the Tower fights (for example piercing shots), an Ability, or a boost such as faster regeneration.
+_Avoid_: Perk, relic, upgrade
+
+**Collection**:
+Every Card the player owns.
+
+**Deck**:
+The Cards a Draft can draw from. At first the Deck is the whole Collection; once deck building is revealed, the Deck is a size-limited selection the player makes from the Collection before each Run.
+
+**Card kinds**:
+An **Effect** changes how the Tower fights for the rest of the Run; an **Ability** Card gives the Tower an Ability; a **Boost** strengthens a stat for the Run, more than a Shop purchase; a **Consumable** is a single-use item the player holds until used.
+
 ### Inside a Run
 
 **Draft**:
 A moment in a Run where three Cards are drawn at random from the player's Deck and the player keeps one for the rest of that Run.
 _Avoid_: Card pick, reward choice
 
-**Card**:
-A permanent unlock bought with Essence that can be offered in a Draft. A Card can grant an effect that changes how the Tower fights (for example piercing shots), an Ability, or a boost such as faster regeneration.
-_Avoid_: Perk, relic, upgrade
-
 **Shop**:
 Where the player spends Gold during a Run on repeatable Tower stat increases (damage, attack speed, range, health, regeneration). Always the same options; purchases last only for that Run.
 _Avoid_: Store, market
+
+**Potion**:
+A Consumable sold in the Shop for Gold that heals the Tower when used. Each one costs more than the last within a Run.
+_Avoid_: Heal item
 
 **Gold**:
 The currency earned by killing Enemies and spent in the Shop. Lost when the Run ends.
@@ -63,3 +86,13 @@ _Avoid_: Round, level
 
 **Boss Wave**:
 The final Wave of a Run, led by one much stronger Enemy. Clearing it wins the Run.
+
+### Automation and Adaptation
+
+**Directive**:
+A player-written rule of the form "if [condition] then [action]" that plays part of the game for them, such as casting Abilities, using Consumables, buying in the Shop, picking in Drafts, setting Targeting Priority or restarting Runs. Directives form an ordered list, checked from top to bottom.
+_Avoid_: Script, macro, gambit, auto-pick
+
+**Adaptation**:
+A visible change in the Enemies that counters how the player has been winning. Adaptation and Directives push against each other: the Enemies adapt, the player rewrites Directives, the Enemies adapt again.
+_Avoid_: Counter, evolution
