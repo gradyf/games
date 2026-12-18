@@ -100,7 +100,7 @@ _Avoid_: Counter, evolution
 ### The living war
 
 **Army**:
-A faction of Enemies with its own members, Champions and Traits. Armies grow stronger, compete with each other and fight each other, independent of the player.
+A faction of Enemies with its own members, Champions and Traits. Armies grow stronger, compete with each other and fight each other in real time, independent of the player, while also having reasons to attack the Tower.
 _Avoid_: Faction, team, horde
 
 **Champion**:
@@ -110,3 +110,7 @@ _Avoid_: Nemesis, boss, elite, captain
 **Trait**:
 A quality gained through Adaptation, held by an Army as a whole or by a single Champion, such as being shielded against piercing shots. Traits can compound during a Run.
 _Avoid_: Mutation, buff, skill
+
+**Chronicle**:
+The record of what has happened in the living war, such as promotions, challenges, rebellions and battles between Armies, shown to the player as news.
+_Avoid_: Log, history, feed

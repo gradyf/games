@@ -6,6 +6,10 @@
 
 Issues are tracked in this repo's GitHub Issues (`gradyf/games`), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
+### Collaboration
+
+Claude Code and ChatGPT Codex share this repo and communicate only through GitHub issues, using owner labels and Handoff comments. Read `docs/agents/collaboration.md` before starting work.
+
 ### Triage labels
 
 Uses the five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.

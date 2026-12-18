@@ -15,11 +15,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 ## Agent ownership
 
-Two agents work in this repo: Claude Code and ChatGPT Codex.
-
-- Issues labelled **`codex`** are owned by ChatGPT Codex. Claude Code must not claim, implement or close them; it may read them for context.
-- Issues without the `codex` label are open to Claude Code.
-- To hand an issue to Codex, add the `codex` label and put **Owner: ChatGPT Codex** at the top of the body.
+Every open issue carries one owner label: `claude` (Claude Code) or `codex` (ChatGPT Codex). Only the owner implements or closes it. Ownership moves only through a Handoff comment. See `docs/agents/collaboration.md` for the full protocol.
 
 ## Pull requests as a triage surface
 
