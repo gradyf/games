@@ -35,11 +35,11 @@ Songbird in the Shadows must run headless and much faster than real time (tests,
 - **Equivalence:** advancing one tick at a time, in irregular batches, or at any game speed produces identical gameplay snapshots and gameplay events at equal ticks.
 - **Supported replay environment:** the same build on the same browser engine and machine. Matching across browsers isn't guaranteed, because some maths functions are approximate. Keeping them in one module leaves that open as a later option.
 
-## Hidden tabs (resolves #26; awaiting the owner's decision)
+## Hidden tabs (resolves #26)
 
-Proposed: time keeps counting while the page stays open but hidden. The app-layer driver measures elapsed time with a monotonic clock. When the page becomes visible again, it converts that time into ticks at the game speed that was active, and processes them in bounded batches that yield to the UI. It stops as soon as the simulation is waiting for player input, such as a manual Draft or the end of a Run without auto-restart, and the rest of the time is discarded. No time carries across a reload or a closed tab: offline progress stays out of scope, as #5 says. This replaces the research's suggestion of catching up on load from a saved timestamp.
+Decided by the owner: time keeps counting while the page stays open but hidden. The app-layer driver measures elapsed time with a monotonic clock. When the page becomes visible again, it converts that time into ticks at the game speed that was active, and processes them in bounded batches that yield to the UI. It stops as soon as the simulation is waiting for player input, such as a manual Draft or the end of a Run without auto-restart, and the rest of the time is discarded. No time carries across a reload or a closed tab: offline progress stays out of scope, as #5 says. This replaces the research's suggestion of catching up on load from a saved timestamp.
 
-The alternative is that a hidden tab pauses the Run, and the game says so to the player.
+Rejected: pausing the Run while the tab is hidden. That breaks the promise of a game you can leave running.
 
 ## Consequences
 
