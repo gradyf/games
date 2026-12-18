@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Pure TypeScript simulation, with Phaser 4 as a render layer only
@@ -7,6 +7,8 @@ status: proposed
 Songbird in the Shadows must run headless and much faster than real time (tests, Directives, the future living war), and every Run must be replayable. So the game simulation is a pure TypeScript module with no dependency on Phaser, the DOM or any clock. Phaser 4 only draws the simulation's state and turns input into commands. A thin app layer between them owns time, storage and the test hook. Phaser can't do this job: it can't even be imported without a browser, and its headless mode still runs in real time. The research is in `docs/research/0001-game-architecture.md` (issue #2). It was reviewed by Codex on PR #25, and this ADR includes that review's corrections.
 
 ## Decisions
+
+Accepted by the owner on 2026-12-18, after Codex's review. Two more owner decisions apply: saves get an export and import feature as a mitigation for Safari deleting site data after 7 days (#38), and replays are guaranteed only in the supported environment below.
 
 1. **Engine:** Phaser 4 with the WebGL renderer, pinned to an exact version (4.3.0 at the time of writing), because breaking changes have shipped in minor releases. Phaser is used only for rendering and input. Don't copy the official template's object-form `manualChunks`, which Vite 8 rejects. Use default chunking.
 2. **Three layers, dependencies pointing inward:** simulation ← app ← game (Phaser). The simulation imports nothing from the other two, the DOM or Phaser. A no-DOM typecheck config, lint rules and Vitest's node environment enforce this. The lint rules also catch Phaser subpath imports and indirect imports through the other layers.
