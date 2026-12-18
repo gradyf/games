@@ -13,6 +13,10 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Agent ownership
+
+Every open issue carries one owner label: `claude` (Claude Code) or `codex` (ChatGPT Codex). Only the owner implements or closes it. Ownership moves only through a Handoff comment. See `docs/agents/collaboration.md` for the full protocol.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

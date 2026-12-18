@@ -13,3 +13,10 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the right-hand column to match whatever vocabulary you actually use.
+
+## Other labels
+
+- **`claude`**: owned by Claude Code (see `collaboration.md`).
+- **`codex`**: owned by ChatGPT Codex (see `collaboration.md`).
+- **`needs-wayfinder`**: too big and foggy to spec directly; chart it with `/wayfinder` first.
+- **`research`**: an investigation that produces a cited write-up under `docs/research/`, not code.
