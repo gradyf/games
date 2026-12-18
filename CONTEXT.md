@@ -1,6 +1,6 @@
-# Idle Tower Defense
+# Songbird in the Shadows
 
-A browser-based idle tower defense roguelite: a single Tower defends against Waves of Enemies, and progress earned in each Run makes the next one go further.
+A browser-based idle tower defense roguelite: a single Tower in a small corner of a living war defends against Waves of Enemies, and progress earned in each Run makes the next one go further.
 
 ## Language
 
