@@ -1,0 +1,20 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="288" height="288" viewBox="0 0 144 144">
+  <g stroke="#091320" stroke-width="4" stroke-linejoin="round">
+    <circle cx="72" cy="75" r="53" fill="#142c3c"/>
+    <circle cx="72" cy="75" r="48" fill="#091320" stroke="#508e92" stroke-width="2"/>
+    <path fill="#245569" d="M72 6l9 29-9 16-9-16zM31 112L9 69l27 9 36 35 36-35 27-9-22 43-41 24z"/>
+    <path fill="#c58a46" d="M72 3l8 15-8 13-8-13zM13 92l28 6 31 20 31-20 28-6-20 25-39 22-39-22z"/>
+    <path fill="#ffe3a2" d="M72 18l6 22 25 24-9 6-1 33 13 10-34 16-34-16 13-10-1-33-9-6 25-24z"/>
+    <path fill="#1f4356" d="M72 22L59 46 37 63l35-5 35 5-22-17zM54 69l18-5 18 5v35l-18 10-18-10z"/>
+    <path fill="#60e2ce" d="M72 65l11 13v18l-11 8-11-8V78z"/>
+    <path fill="#fff6d4" stroke="none" d="M72 67l4 15 6 4-6 3-4 13-4-13-6-3 6-4z"/>
+  </g>
+  <g id="wing" stroke="#091320" stroke-width="3" stroke-linejoin="round">
+    <path fill="#4caaa8" d="M46 75L4 48l9 24 7 3 3 12 25 15z"/>
+    <path fill="#a8f4dc" stroke="none" d="M44 77L8 54l10 12 26 16z"/>
+    <path d="M20 74l24 15" fill="none"/>
+  </g>
+  <use xlink:href="#wing" transform="translate(144 0) scale(-1 1)"/>
+  <path fill="#72d3c3" d="M72 31l-5 20-13 7 18-3 18 3-13-7z"/>
+  <path fill="#fff4c7" d="M72 6l4 12-4 7-4-7zM47 111l25 7 25-7-25 12z"/>
+</svg>
