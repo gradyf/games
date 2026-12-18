@@ -25,8 +25,12 @@ _Avoid_: Level, stage, difficulty
 ### Inside a Run
 
 **Draft**:
-A moment in a Run where the player picks one of three randomly offered effects that change how the Tower fights (for example piercing shots or a slowing aura). Each effect can be taken at most once per Run.
+A moment in a Run where three Cards are drawn at random from the player's Deck and the player keeps one for the rest of that Run.
 _Avoid_: Card pick, reward choice
+
+**Card**:
+A permanent unlock bought with Essence that can be offered in a Draft. A Card can grant an effect that changes how the Tower fights (for example piercing shots), an Ability, or a boost such as faster regeneration.
+_Avoid_: Perk, relic, upgrade
 
 **Shop**:
 Where the player spends Gold during a Run on repeatable Tower stat increases (damage, attack speed, range, health, regeneration). Always the same options; purchases last only for that Run.
