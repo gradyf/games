@@ -51,7 +51,7 @@ createSim(opts: { meta: MetaProgression; seed: number } | { restore: SaveData })
 
 - **Commands** are a discriminated union of plain data (`{ type: 'buyShop', item: 'damage' }`). The sim validates them and emits `commandRejected` for invalid ones. Directives are evaluated inside the sim each tick and emit the same commands, so automation and the player share one path. That also makes "same seed + same commands ⇒ same events" testable.
 - **Render loop** (`Scene.update`): `driver.frame(this.game.loop.rawDelta)` → `snapshot()` → reconcile a `Map<entityId, Sprite>` (create, update, return to pool) → set `pos = lerp(prev, curr, driver.alpha)` → `drainEvents()` for effects. Entities carry `prevX/prevY`, set at the start of each tick (equal to current on spawn), so interpolation needs no history buffer ([Nystrom, *Game Loop*, "Stuck in the middle"][nystrom]).
-- **Background and offline:** on `visible`, or on load with a saved timestamp, compute the elapsed wall-clock time and catch up in bounded chunks with `advance`. The chunks are scheduled so the UI stays responsive. The catch-up cap is a design decision (see Open questions).
+- **Background and offline:** *(Superseded: ADR 0001 keeps catch-up within the open page only and grants no time across reloads, because offline progress is out of scope in #5.)* On `visible`, or on load with a saved timestamp, compute the elapsed wall-clock time and catch up in bounded chunks with `advance`. The chunks are scheduled so the UI stays responsive. The catch-up cap is a design decision (see Open questions).
 - A Web Worker for the sim is possible later because the sim is pure. It is not needed now: a few hundred entities at 20-80 ticks/s fits on the main thread.
 
 ### Rejected
