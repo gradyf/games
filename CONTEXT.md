@@ -33,7 +33,7 @@ _Avoid_: Tutorial, feature unlocks
 ### Cards
 
 **Card**:
-A permanent unlock bought with Essence that can be offered in a Draft. A Card can grant an effect that changes how the Tower fights (for example piercing shots), an Ability, or a boost such as faster regeneration.
+A permanent unlock bought with Essence that can be offered in a Draft. Every Card is one of the Card kinds below.
 _Avoid_: Perk, relic, upgrade
 
 **Collection**:
@@ -52,7 +52,7 @@ A moment in a Run where three Cards are drawn at random from the player's Deck a
 _Avoid_: Card pick, reward choice
 
 **Shop**:
-Where the player spends Gold during a Run on repeatable Tower stat increases (damage, attack speed, range, health, regeneration). Always the same options; purchases last only for that Run.
+Where the player spends Gold during a Run on repeatable Tower stat increases (damage, attack speed, range, health, regeneration) and Potions. Always the same options; purchases last only for that Run.
 _Avoid_: Store, market
 
 **Potion**:
