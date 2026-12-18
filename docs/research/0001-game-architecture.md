@@ -1,10 +1,10 @@
 # 0001: Architecture for Songbird in the Shadows (Phaser, separate simulation)
 
-Research for issue gradyf/games#2. Researched 2026-12-18. Primary sources were read from their GitHub repos at the commits listed under [Sources](#sources). Domain terms follow `CONTEXT.md`.
+Research for issue gradyf/games#2. Researched 2026-12-18. **ADR 0001 is authoritative where it differs from this document.** Codex's review on PR #25 corrected several points; they are marked *(Corrected)* below. Primary sources were read from their GitHub repos at the commits listed under [Sources](#sources). Domain terms follow `CONTEXT.md`.
 
 ## Summary
 
-1. **Phaser 4, pinned to an exact version (`4.3.0`), WebGL renderer.** Phaser 4.0.0 shipped on 10 April 2026 and is npm `latest`. Phaser 3 has had no release since 3.90.0 (May 2025). The official Vite + TS template already targets Phaser 4.
+1. **Phaser 4, pinned to an exact version (`4.3.0`), WebGL renderer.** Phaser 4.0.0 shipped on 10 April 2026, and 4.3.0 (10 December 2026) is npm `latest`. Phaser 3 has had no release since 3.90.0 (May 2025). The official Vite + TS template already targets Phaser 4.
 2. **The simulation is a pure TS module (`src/sim/`) with no Phaser, DOM or wall-clock access.** A typecheck config with no DOM lib and a lint rule enforce this. Phaser is only a view plus input layer, in `src/game/`.
 3. **A thin app-layer driver (`src/app/`), not Phaser and not the sim, owns the fixed-timestep accumulator.** Each frame it feeds `game.loop.rawDelta × speed` in and calls `sim.advance(n)` with a per-frame tick cap. Phaser's own `delta` is smoothed and must not drive the sim.
 4. **Sim interface:** `createSim({ meta, seed })`, `submit(command)`, `advance(ticks)`, `snapshot()` (read-only view), `drainEvents()` (ordered, sequence-numbered). Commands and events are plain serialisable discriminated unions. Directives produce the same commands the UI does.
@@ -70,16 +70,21 @@ Driver (app layer):
 
 ```ts
 frame(rawDeltaMs) {
-  this.acc += Math.min(rawDeltaMs, MAX_FRAME_MS) * this.speed;   // speed ∈ {1,2,3,4}
-  let n = Math.floor(this.acc / TICK_MS);
-  n = Math.min(n, MAX_TICKS_PER_FRAME * this.speed);              // spiral-of-death guard
-  this.acc -= n * TICK_MS;  // when clamped, drop the excess: acc = Math.min(acc, TICK_MS)
-  if (!this.paused) this.sim.advance(n);
-  this.alpha = this.acc / TICK_MS;
+  if (this.paused) return;                                    // paused: the clock is frozen
+  this.remainderMs += rawDeltaMs * this.speed;                 // speed ∈ {1,2,3,4}
+  const whole = Math.floor(this.remainderMs / TICK_MS);
+  this.pendingTicks += whole;                                  // owed ticks, never dropped silently
+  this.remainderMs -= whole * TICK_MS;                         // fractional part, always < TICK_MS
+  const r = this.sim.advance(Math.min(this.pendingTicks, MAX_TICKS_PER_BATCH));
+  this.pendingTicks -= r.ticksRun;
+  if (r.stoppedFor === 'awaitingInput') { this.pendingTicks = 0; this.remainderMs = 0; } // discard time spent waiting
+  this.alpha = this.remainderMs / TICK_MS;                     // always in [0, 1)
 }
 ```
 
-Speed only changes how many ticks run per frame. The tick length is a sim constant. **Proposed `TICK_MS = 50` (20 Hz):** it is an integer number of milliseconds, durations and cooldowns can be stored as integer tick counts, and 4x speed is 80 ticks/s. Fast projectiles should use homing or swept hits so they do not tunnel. Write tuning data in per-second units and convert at load, so that changing `TICK_MS` later does not change game balance.
+*(Corrected: the original sample subtracted capped ticks but never clamped, so alpha could exceed 1, and it kept accumulating while paused. Whole pending ticks are now kept apart from the fractional remainder, and `advance` reports how many ticks it ran and why it stopped. See ADR 0001, "Time and the driver".)*
+
+Speed only changes how many ticks run per frame. The tick length is a sim constant. **Proposed `TICK_MS = 50` (20 Hz):** it is an integer number of milliseconds, durations and cooldowns can be stored as integer tick counts, and 4x speed is 80 ticks/s. Fast projectiles need swept hit tests so they do not tunnel; homing alone does not prevent it *(corrected)*. Write tuning data in per-second units and convert at load, so that changing `TICK_MS` later does not change game balance. Rates that don't divide evenly into 20 ticks per second carry a fractional remainder between ticks *(corrected)*.
 
 ### Determinism (same machine, same build)
 
@@ -98,7 +103,7 @@ Speed only changes how many ticks run per frame. The tick length is a sim consta
 
 bitECS (0.4.0) is a data-oriented ECS with typed-array storage and serialisation ([README][bitecs]). miniplex (2.0.0) uses plain objects as entities and indexes queries, but entities must change components through the world API or the queries go stale ([README][miniplex]). Neither earns its place at a few hundred entities. A brute-force nearest-target scan is about 300 checks per tick, and projectile against enemy checks are about 90k per tick at worst, which still needs no spatial structure. Add a uniform grid if profiling says so.
 
-**Recommendation:** `state.enemies: Enemy[]` and `state.projectiles: Projectile[]` of plain typed records, a monotonically increasing `nextId`, swap-remove deletion, and Traits as data (`traits: TraitId[]` plus a rules table) rather than as component types. Revisit this if the living-war simulation reaches thousands of simulated units.
+**Recommendation:** `state.enemies: Enemy[]` and `state.projectiles: Projectile[]` of plain typed records, a monotonically increasing `nextId`, stable compaction on removal (keeping ascending id order, which targeting, random draws and collisions depend on; swap-remove would break that) *(corrected)*, and Traits as data (`traits: TraitId[]` plus a rules table) rather than as component types. Revisit this if the living-war simulation reaches thousands of simulated units.
 
 ## 3. Testing
 
@@ -138,14 +143,14 @@ bitECS (0.4.0) is a data-oriented ECS with typed-array storage and serialisation
 - `interface StorageAdapter { load(key): string | null; save(key, value): void; remove(key): void }` with `MemoryStorage` and `LocalStorageAdapter`. The localStorage adapter catches both exceptions and reports a `persistenceUnavailable` status to the UI rather than crashing. Keys: `songbird:save`, `songbird:save.bak`.
 - Envelope: `{ format: 'songbird', version: 3, savedAt: <epoch ms>, data }`. On load: parse JSON, check `format`, then apply `migrations[v]` (v → v+1) in sequence. Once a migration ships, never edit it. Then validate against the current schema with a hand-written `parseSaveV<n>()` type guard. Swap in a schema library later if the save grows. Migrations live in the sim, which owns the data shape. The app layer only moves strings around.
 - If the save's `version` is newer than the code supports, refuse to load and **do not overwrite** (a stale tab can be open alongside a new deploy). If the save is invalid or corrupt, fall back to `.bak`, which is the last save that loaded and validated, and tell the player.
-- Save Meta-progression at every Essence change. Save mid-Run state as `sim.serialize()` (full state including RNG stream states), not as seed plus command log: replaying grows with Run length and breaks whenever rules change. Keep the command log for debugging and golden tests only.
+- *(Corrected: the first slices save only Meta-progression, per #5. Every persistent change is saved, including Directive edits, not only Essence changes. Writes check the stored revision first so a stale tab can't overwrite a newer save. Full-state `serialize()` exists for tests and future mid-Run saves.)* Save Meta-progression at every Essence change. Save mid-Run state as `sim.serialize()` (full state including RNG stream states), not as seed plus command log: replaying grows with Run length and breaks whenever rules change. Keep the command log for debugging and golden tests only.
 - Offer export/import of the save as a string, as a backup against eviction. Call `navigator.storage.persist()` opportunistically.
 
 ## 5. Project setup and deploy
 
 ### Findings
 
-- Official template: [`phaserjs/template-vite-ts`][tpl] (v1.4.0, "updated for Phaser 4", `phaser: 4.0.0`). Its pinned `vite: ^6.3.1` is below what Vitest 5.1 needs. Its default `dev`/`build` scripts run `log.js`, which sends a GET to `gryzor.co` ([`log.js`][tpl-log]). Use it as a reference, not as a fork: take the scene layout and the `manualChunks: { phaser: ['phaser'] }` split ([`vite/config.prod.mjs`][tpl-viteprod]), and drop `log.js`.
+- Official template: [`phaserjs/template-vite-ts`][tpl] (v1.4.0, "updated for Phaser 4", `phaser: 4.0.0`). Its pinned `vite: ^6.3.1` is below what Vitest 5.1 needs. Its default `dev`/`build` scripts run `log.js`, which sends a GET to `gryzor.co` ([`log.js`][tpl-log]). Use it as a reference, not as a fork: take the scene layout and drop `log.js`. *(Corrected: don't copy its object-form `manualChunks`; Vite 8 rejects it. Start with default chunking, and use Rolldown's chunk groups if splitting is needed later.)*
 - Phaser 4 deprecates the Canvas renderer ([4.0.0 changelog][phaser-v4-changelog]). Minor versions carry behaviour changes (4.3.0 lists "Breaking Changes" [here][phaser-430]), so pin an exact version. Phaser ships agent "skills" for v4 in `node_modules/phaser/skills/`, because models tend to write v3 code ([README][phaser-readme]). Point agents at `phaser4-core`.
 - Current versions (npm registry, 2026-12-18): phaser 4.3.0, vite 8.4.4, vitest 5.1.2, @playwright/test 1.66.1, typescript 7.1.2.
 - Vite `base`: for `https://<user>.github.io/<repo>/`, use `'/<repo>/'` ([Vite GitHub Pages][vite-ghpages]). Asset URLs are rewritten for `base`. URLs built at runtime must use `import.meta.env.BASE_URL` ([Vite build, Public Base Path][vite-base]). For Phaser, that means `this.load.setBaseURL(import.meta.env.BASE_URL)` for `public/` assets. `'./'` (relative base) is the alternative ([same][vite-base]).
@@ -165,9 +170,9 @@ songbird/                      # self-contained npm package
 site/index.html                # landing page listing games
 ```
 
-`pages.yml`: runs on `push` to `main`, `pull_request` (tests only) and `workflow_dispatch`.
+`pages.yml`: runs on every `push` and `pull_request`, plus `workflow_dispatch` *(corrected: checks run on every push and PR, as #6 requires; only deployment is limited to `main`)*.
 
-- **`test`** job, per game, with `working-directory: songbird` and `cache-dependency-path: songbird/package-lock.json`: `npm ci`, `tsc -p tsconfig.sim.json --noEmit`, `vitest run`, `npx playwright install --with-deps chromium`, `npx playwright test`.
+- **`test`** job, per game, with `working-directory: songbird` and `cache-dependency-path: songbird/package-lock.json`: `npm ci`, lint, typecheck of the whole app and of `tsconfig.sim.json`, `vitest run`, `npx playwright install --with-deps chromium`, `npx playwright test`, and a smoke test against the production build that asserts the test hook is absent.
 - **`build`** job, `needs: test`, on `main` only: build each game into `_site/<game>/`, copy `site/` to `_site/`, then run `upload-pages-artifact@v5` with `path: _site`.
 - **`deploy`** job, `needs: build`, with `environment: github-pages`, `pages: write` and `id-token: write`: run `deploy-pages@v5`.
 
@@ -190,7 +195,7 @@ Pin actions by SHA as Vite's sample does.
 
 ## Open questions / risks
 
-- **Offline and background progress policy:** whether the Run keeps going while the tab is hidden or closed, and the cap on catch-up. This is design; technically it is chunked `advance` from saved wall-clock time.
+- *(Resolved in ADR 0001: a hidden but open tab catches up; a closed tab or reload earns nothing.)*
 - **Shared origin:** any other `<user>.github.io` site can read and clobber these keys and spend the 5 MiB budget. Adding a custom domain later changes the origin and orphans existing saves, so a migration path (export/import) is needed before that.
 - **Safari 7-day eviction** for idle players who return after a break. It is unclear whether `persist()` helps; export/import is the mitigation.
 - **Cross-machine determinism** (world simulation, shared seeds, Champions simulated elsewhere) would need portable `simMath` or fixed-point arithmetic. Deferred, but `simMath` keeps the option open.
