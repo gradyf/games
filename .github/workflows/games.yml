@@ -45,7 +45,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deployment
 
-  approve:
+  approve-and-merge:
     needs: check
     if: >-
       github.event_name == 'pull_request' &&
@@ -80,12 +80,12 @@ jobs:
             echo "Manual review required for automation changes or incomplete file lists."
             exit 0
           fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
           reviews=$(gh api --paginate --slurp "$api/reviews?per_page=100")
           if jq -e --arg sha "$HEAD_SHA" 'add | any(.[];
             .user.login == "engineering-game-bot[bot]" and .commit_id == $sha and .state == "APPROVED")' <<< "$reviews" >/dev/null; then
-            exit 0
+            echo "approved=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "eligible=true" >> "$GITHUB_OUTPUT"
       - name: Request a repository-scoped review token
         if: steps.policy.outputs.eligible == 'true'
         uses: actions/create-github-app-token@v2
@@ -94,8 +94,9 @@ jobs:
           app-id: ${{ secrets.REVIEWER_APP_ID }}
           private-key: ${{ secrets.REVIEWER_PRIVATE_KEY }}
           permission-pull-requests: write
+          permission-contents: write
       - name: Approve only the tested revision
-        if: steps.policy.outputs.eligible == 'true'
+        if: steps.policy.outputs.eligible == 'true' && steps.policy.outputs.approved != 'true'
         env:
           GH_TOKEN: ${{ steps.reviewer.outputs.token }}
         run: |
@@ -109,3 +110,15 @@ jobs:
           gh api -X POST "$api/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA" \
             -f body="Automated approval after Games CI passed for $HEAD_SHA." \
             --jq '.state' | grep -x APPROVED
+      - name: Merge only the tested revision
+        if: steps.policy.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ steps.reviewer.outputs.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          # A newer push gets its own CI run. Leave the merge to that run.
+          gh api "$api" --jq '.state == "open" and .head.sha == env.HEAD_SHA' | grep -qx true || exit 0
+          # The sha pins the merge: GitHub refuses it if the branch moved since this check.
+          gh api -X PUT "$api/merge" -f sha="$HEAD_SHA" -f merge_method=squash \
+            --jq '.merged' | grep -x true
