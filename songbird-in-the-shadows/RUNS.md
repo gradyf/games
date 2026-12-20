@@ -28,10 +28,15 @@ Reload starts a fresh Run. No offline credit or interrupted combat is restored.
 `songbird:progress` holds an envelope like
 
 ```json
-{"version":2,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0}}
+{"version":3,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0,"highestTier":2}}
 ```
 
-The two stats count purchases. Version 1 is an Essence-only migration fixture.
+The two stats count purchases. Version 2 saves start at Tier 1.
+Winning unlocks the next Tier in the final reward write. Replaying a lower
+Tier never reduces the highest unlock. Once Tier 2 is available, reload
+offers a choice before starting combat. New Run records include `tier`.
+Ordinary Enemies have Tier + 1 HP and the Boss has six times that amount.
+From Tier 2, one Enemy per group is a violet dart moving at 54 units/s. Version 1 is an Essence-only migration fixture.
 Add each next migration in sequence before validation. Test old and future
 versions. The last valid primary goes to `songbird:progress:backup` before
 replacement. A damaged primary falls back to this copy. Newer versions and
@@ -100,7 +105,6 @@ rewards and spending, `tests/saving.test.ts` for migration, backup, stale tabs
 and failed writes, and `e2e/game.spec.ts` for the built UI and export after
 reload. Recheck the production header after Pages deploys.
 
-For #30, extend the same final reward transaction with Tier unlocks in #10.
 When persistent changes no longer always change Essence, replace the driver's
 Essence comparison with a Meta-progression revision or dirty signal. Specify
 Mutator rounding before implementing multipliers. Keep save import/export

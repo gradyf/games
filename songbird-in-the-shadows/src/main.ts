@@ -1,33 +1,62 @@
 import { browserHistory } from "./historyStore";
 import { browserProgress } from "./browserProgress";
-import { runHistory } from "./history";
+import { runHistory, downloadHistory } from "./history";
 import { permanentStats, upgradePrice, upgradeStep } from "./app";
 import Phaser from "phaser";
+import { openProgress } from "./progress";
 import {
-  driver,
+  startDriver,
   observe,
-  targetingPriorities,
   totalWaves,
+  targetingPriorities,
   type TargetingPriority,
   type Stat,
   type Snapshot,
 } from "./app";
 import { battlefield, preloadInk } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
-const app = driver(
-  testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
-  testing,
-  await browserProgress(),
-);
+
 const get = (selector: string) =>
   document.querySelector<HTMLElement>(selector)!;
-const history = runHistory(
-  app,
-  browserHistory(),
-  () =>
-    (get("#log-warning").textContent =
-      "Run logs unavailable. Check browser storage."),
+const progressStore = openProgress(await browserProgress());
+const form = document.querySelector<HTMLFormElement>("#start")!;
+const tier = document.querySelector<HTMLInputElement>("#tiers input")!;
+function offerTiers(highest: number, selected: number) {
+  get("#tiers").hidden = highest === 1;
+  tier.max = String(highest);
+  tier.value = String(selected);
+  get("#unlocked").textContent = " of " + highest + " unlocked";
+}
+const store = browserHistory();
+function historyWarning() {
+  get("#log-warning").textContent =
+    "Run logs unavailable. Check browser storage.";
+}
+get("#export").onclick = () => downloadHistory(store).catch(historyWarning);
+const highest = progressStore.meta?.highestTier ?? 1;
+if (highest > 1) {
+  offerTiers(highest, highest);
+  get(".controls").inert = true;
+  get("#essence").textContent = String(progressStore.meta?.essence);
+  get("section").hidden = false;
+  get("h2").textContent = "Choose a Tier";
+  get("#warning").textContent = progressStore.warning();
+  await new Promise<void>((resolve) => {
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      resolve();
+    };
+  });
+  get("section").hidden = true;
+  get(".controls").inert = false;
+}
+const app = startDriver(
+  testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
+  testing,
+  progressStore,
+  tier.valueAsNumber,
 );
+const history = runHistory(app, store, historyWarning);
 get("#export").onclick = () => history.download();
 const labels: Record<Stat, string> = {
   damage: "Damage",
@@ -106,7 +135,10 @@ pause.onclick = () => {
   pause.ariaLabel = stopped ? "Resume" : "Pause";
 };
 get("#speed").onclick = () => (get("#speed").textContent = app.faster() + "×");
-get("#restart").onclick = () => app.restart();
+form.onsubmit = (event) => {
+  event.preventDefault();
+  app.restart(tier.valueAsNumber);
+};
 function create(this: Phaser.Scene) {
   const field = battlefield(this);
   if (testing) {
@@ -140,6 +172,9 @@ function create(this: Phaser.Scene) {
         get("#earned").textContent = current.earned + " Essence earned";
         for (const update of upgrades) update(current);
       }
+      get("#current-tier").textContent = "Tier " + current.tier;
+      if (current.phase !== "running" && last.phase === "running")
+        offerTiers(current.meta.highestTier, current.tier);
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
       showTargeting(current, catchingUp);

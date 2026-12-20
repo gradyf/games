@@ -43,6 +43,7 @@ test("migrate an Essence-only save and recover the last good copy after corrupti
   app.advance(500);
   expect(driver(1, true, storage).snapshot().meta).toEqual({
     essence: 13,
+    highestTier: 1,
     maxHealth: 0,
     range: 0,
   });

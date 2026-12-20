@@ -44,6 +44,7 @@ function start(app: App, session: string) {
     version: 1,
     tickMs,
     seed: state.seed,
+    tier: state.tier,
     initial: { ...summary(state), ...app.presentation() },
     summary: summary(state),
     events: [] as (Entry & Status & { at: string })[],
@@ -116,21 +117,25 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
     checkpointNow();
   });
 
-  async function download() {
-    checkpointNow();
-    const runs = await store.read();
-    const data = JSON.stringify({
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      runs,
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(
-      new Blob([data], { type: "application/json" }),
-    );
-    link.download = "songbird-runs-" + Date.now() + ".json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-  }
-  return { download: () => download().catch(failed) };
+  return {
+    download() {
+      checkpointNow();
+      return downloadHistory(store).catch(failed);
+    },
+  };
+}
+export async function downloadHistory(store: HistoryStore) {
+  const runs = await store.read();
+  const data = JSON.stringify({
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    runs,
+  });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([data], { type: "application/json" }),
+  );
+  link.download = "songbird-runs-" + Date.now() + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }

@@ -13,13 +13,16 @@ type Enemy = {
   angle: number;
   distance: number;
   speed: number;
+  maxHp: number;
   hp: number;
   boss: boolean;
+  dart: boolean;
 };
 export type Event = { tick: number } & (
   | {
       type: "spawn";
       boss: boolean;
+      dart: boolean;
       hp: number;
       id: number;
       angle: number;
@@ -41,17 +44,26 @@ export type Event = { tick: number } & (
   | { type: "purchase"; price: number; balance: number; command: Stamped }
   | { type: "restart" | "targeted" | "rejected"; command: Stamped }
 );
-export type Meta = { essence: number; maxHealth: number; range: number };
+export type Meta = {
+  highestTier: number;
+  essence: number;
+  maxHealth: number;
+  range: number;
+};
 export const permanentStats = ["maxHealth", "range"] as const;
 export type PermanentStat = (typeof permanentStats)[number];
 export const upgradeStep = 2;
 export function upgradePrice(level: number) {
   return 10 * (level + 1);
 }
-function initial(seed: number, meta: Meta) {
+function unlocked(meta: Meta, tier: number) {
+  return Number.isSafeInteger(tier) && tier >= 1 && tier <= meta.highestTier;
+}
+function initial(seed: number, meta: Meta, tier: number) {
   const health = 100 + upgradeStep * meta.maxHealth;
   return {
     seed,
+    tier,
     targeting: "nearest" as TargetingPriority,
     meta,
     earned: 0,
@@ -80,7 +92,7 @@ export type Snapshot = ReturnType<typeof initial>;
 export type Stat = keyof Snapshot["shop"];
 type Command =
   | { type: "upgrade"; stat: PermanentStat }
-  | { type: "restart" }
+  | { type: "restart"; tier?: number }
   | { type: "buy"; stat: Stat }
   | { type: "target"; priority: TargetingPriority };
 type Stamped = Command & { boundary: number; sequence: number };
@@ -97,10 +109,11 @@ function copy<T>(value: T): T {
 
 export function create(
   seed: number,
-  meta: Meta = { essence: 0, maxHealth: 0, range: 0 },
+  meta: Meta = { highestTier: 1, essence: 0, maxHealth: 0, range: 0 },
+  tier = 1,
 ) {
   return restore({
-    state: initial(seed, meta),
+    state: initial(seed, meta, unlocked(meta, tier) ? tier : 1),
     events: [],
     pending: [],
     sequence: 0,
@@ -161,12 +174,20 @@ export function restore(save: Save) {
       events.push({ type: "targeted", tick: state.tick, command });
       return;
     }
-    if (command.type !== "restart" || state.phase === "running") {
+    if (
+      command.type !== "restart" ||
+      state.phase === "running" ||
+      !unlocked(state.meta, command.tier ?? state.tier)
+    ) {
       events.push({ type: "rejected", tick: state.tick, command });
       return;
     }
     events.push({ type: "restart", tick: state.tick, command });
-    state = initial(next(seeds) * 4294967296, state.meta);
+    state = initial(
+      next(seeds) * 4294967296,
+      state.meta,
+      command.tier ?? state.tier,
+    );
     sequence = 0;
   }
   function step() {
@@ -194,17 +215,24 @@ export function restore(save: Save) {
         const id = ++state.spawned;
         const boss =
           state.wave === totalWaves && tick === state.waveStart && sector === 0;
-        const speed = boss ? 8 : 24 + Math.floor(next(state.random) * 19);
-        const hp = boss ? 12 : 2;
+        const dart = state.tier >= 2 && sector === groupSize - 1;
+        const speed = boss
+          ? 8
+          : dart
+            ? 54
+            : 24 + Math.floor(next(state.random) * 19);
+        const hp = (boss ? 6 : 1) * (state.tier + 1);
         enemies.push({
           id,
           angle,
           distance: 258,
+          maxHp: hp,
           speed,
           boss,
+          dart,
           hp,
         });
-        events.push({ type: "spawn", tick, id, angle, speed, boss, hp });
+        events.push({ type: "spawn", tick, id, angle, speed, boss, dart, hp });
       }
     }
     // Higher is preferred; ties fall to the nearer Enemy, then the lower id.
@@ -278,8 +306,13 @@ export function restore(save: Save) {
       });
       state.earned += reward;
       state.meta.essence += reward;
-      if (state.wave === totalWaves) state.phase = "won";
-      else {
+      if (state.wave === totalWaves) {
+        state.phase = "won";
+        state.meta.highestTier = Math.max(
+          state.meta.highestTier,
+          state.tier + 1,
+        );
+      } else {
         state.wave++;
         state.waveStart = tick + 1;
       }

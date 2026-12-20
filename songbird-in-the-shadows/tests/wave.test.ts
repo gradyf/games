@@ -103,6 +103,7 @@ test("the same commands replay across batches and restore boundaries", () => {
     angle: 36.8465321988333,
     speed: 41,
     boss: false,
+    dart: false,
     hp: 2,
   });
   expect(events.slice(0, 2)).toMatchObject([

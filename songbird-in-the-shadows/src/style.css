@@ -277,3 +277,17 @@ section {
   display: block;
   padding: 8px;
 }
+#tiers {
+  color: #bcd0e3;
+  margin: 16px auto;
+  font-size: 14px;
+}
+#tiers input {
+  width: 5em;
+  padding: 7px;
+  font: bold 18px Georgia;
+  color: #ffd690;
+  background: #101d2f;
+  border: 1px solid #cfad74;
+  border-radius: 5px;
+}

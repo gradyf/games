@@ -24,8 +24,15 @@ export function driver(
   paused: boolean,
   storage: ProgressStorage,
 ) {
-  const progress = openProgress(storage);
-  const game = create(seed, progress.meta);
+  return startDriver(seed, paused, openProgress(storage), 1);
+}
+export function startDriver(
+  seed: number,
+  paused: boolean,
+  progress: ReturnType<typeof openProgress>,
+  tier: number,
+) {
+  const game = create(seed, progress.meta, tier);
   let previous = game.snapshot();
   let current = previous;
   let last: number | undefined;
@@ -121,8 +128,8 @@ export function driver(
       game.submit({ type: "upgrade", stat });
       publish();
     },
-    restart() {
-      game.submit({ type: "restart" });
+    restart(tier = current.tier) {
+      game.submit({ type: "restart", tier });
       publish();
       previous = current;
       last = undefined;
