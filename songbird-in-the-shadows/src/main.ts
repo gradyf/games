@@ -2,9 +2,9 @@ import Phaser from "phaser";
 import {
   driver,
   observe,
-  priorities,
+  targetingPriorities,
   totalWaves,
-  type Priority,
+  type TargetingPriority,
   type Stat,
   type Snapshot,
 } from "./app";
@@ -30,7 +30,7 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
   button.append(labels[stat], cost, detail);
   button.disabled = true;
   button.onclick = () => app.buy(stat);
-  get("#targeting").before(button);
+  get("#offers").append(button);
   function format(value: number) {
     if (stat === "attackSpeed") return value.toFixed(2) + " /s";
     if (stat === "regeneration") return value.toFixed(1) + " HP/s";
@@ -44,16 +44,21 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
     detail.textContent = format(value) + " → " + format(value + step);
   };
 });
+const targetingLabels: Record<TargetingPriority, string> = {
+  nearest: "Nearest",
+  strongest: "Strongest",
+  fastest: "Fastest",
+};
 const targeting = get("#targeting");
-const choices = new Map<Priority, HTMLInputElement>();
-for (const priority of priorities) {
+const choices = new Map<TargetingPriority, HTMLInputElement>();
+for (const priority of targetingPriorities) {
   const label = document.createElement("label");
   const input = document.createElement("input");
   input.type = "radio";
   input.name = "targeting";
   input.value = priority;
   input.onchange = () => app.target(priority);
-  label.append(input, priority[0].toUpperCase() + priority.slice(1));
+  label.append(input, targetingLabels[priority]);
   targeting.append(label);
   choices.set(priority, input);
 }

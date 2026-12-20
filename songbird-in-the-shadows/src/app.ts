@@ -1,6 +1,12 @@
-import { create, tickMs, type Priority, type Snapshot, type Stat } from "./sim";
-export type { Priority, Snapshot, Stat };
-export { priorities, range, totalWaves } from "./sim";
+import {
+  create,
+  tickMs,
+  type TargetingPriority,
+  type Snapshot,
+  type Stat,
+} from "./sim";
+export type { TargetingPriority, Snapshot, Stat };
+export { targetingPriorities, range, totalWaves } from "./sim";
 
 export function driver(seed: number, paused: boolean) {
   const game = create(seed);
@@ -39,6 +45,10 @@ export function driver(seed: number, paused: boolean) {
     if (type === "catch-up") catchingUp = !catchingUp;
     return { sequence, type, paused, speed, catchingUp };
   }
+  // Resolve ticks due before a click, including time spent hidden.
+  function play(command: Parameters<typeof game.submit>[0]) {
+    if (!catchingUp && !frame().catchingUp) game.submit(command);
+  }
   function frame() {
     sampleClock();
     const ticks = Math.min(100, Math.floor(elapsed / tickMs));
@@ -69,13 +79,10 @@ export function driver(seed: number, paused: boolean) {
       return catchingUp ? speed : present("speed").speed;
     },
     buy(stat: Stat) {
-      // Resolve ticks due before this click, including time spent hidden.
-      if (!catchingUp && !frame().catchingUp)
-        game.submit({ type: "buy", stat });
+      play({ type: "buy", stat });
     },
-    target(priority: Priority) {
-      if (!catchingUp && !frame().catchingUp)
-        game.submit({ type: "target", priority });
+    target(priority: TargetingPriority) {
+      play({ type: "target", priority });
     },
     restart() {
       game.submit({ type: "restart" });

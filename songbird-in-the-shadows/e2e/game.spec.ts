@@ -153,7 +153,7 @@ test("a purchase cannot affect ticks due before the click", async ({
   expect(purchases).toMatchObject([{ tick: 131 }]);
 });
 
-test("Targeting Priority steers the Tower and carries into the next Run", async ({
+test("Targeting Priority steers the Tower and resets with the next Run", async ({
   page,
 }) => {
   await page.goto(url(4174));
@@ -182,6 +182,6 @@ test("Targeting Priority steers the Tower and carries into the next Run", async 
   await page.evaluate(() => window.songbird.advance(20000));
   await expect(strongest).toBeDisabled();
   await page.getByText("Start new Run").click();
-  await expect(strongest).toBeChecked();
+  await expect(targeting.getByRole("radio", { name: "Nearest" })).toBeChecked();
   await expect(strongest).toBeEnabled();
 });

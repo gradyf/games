@@ -6,8 +6,8 @@ const groupSize = 8;
 const groupIntervalSeconds = 7;
 const waveSize = groupSize * 3;
 export const range = 185;
-export const priorities = ["nearest", "strongest", "fastest"] as const;
-export type Priority = (typeof priorities)[number];
+export const targetingPriorities = ["nearest", "strongest", "fastest"] as const;
+export type TargetingPriority = (typeof targetingPriorities)[number];
 type Enemy = {
   id: number;
   angle: number;
@@ -26,10 +26,10 @@ type Event = { tick: number } & (
       command: Stamped;
     }
 );
-function initial(seed: number, targeting: Priority = "nearest") {
+function initial(seed: number) {
   return {
     seed,
-    targeting,
+    targeting: "nearest" as TargetingPriority,
     random: seeder(seed, 1),
     tick: 0,
     phase: "running" as "running" | "won" | "lost",
@@ -56,7 +56,7 @@ export type Stat = keyof Snapshot["shop"];
 type Command =
   | { type: "restart" }
   | { type: "buy"; stat: Stat }
-  | { type: "target"; priority: Priority };
+  | { type: "target"; priority: TargetingPriority };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
   state: Snapshot;
@@ -100,7 +100,7 @@ export function restore(save: Save) {
     if (
       command.type === "target" &&
       state.phase === "running" &&
-      priorities.includes(command.priority)
+      targetingPriorities.includes(command.priority)
     ) {
       state.targeting = command.priority;
       events.push({ type: "targeted", tick: state.tick, command });
@@ -111,8 +111,7 @@ export function restore(save: Save) {
       return;
     }
     events.push({ type: "restart", tick: state.tick, command });
-    // Targeting Priority is the player's setting, so it carries into the next Run.
-    state = initial(next(seeds) * 4294967296, state.targeting);
+    state = initial(next(seeds) * 4294967296);
     sequence = 0;
   }
   function step() {

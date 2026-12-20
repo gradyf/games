@@ -14,9 +14,9 @@ function field() {
   ];
   save.state.spawned = save.state.wave * 24;
   save.state.cooldown = 0;
-  const game2 = restore(save);
-  game2.drainEvents();
-  return game2;
+  const staged = restore(save);
+  staged.drainEvents();
+  return staged;
 }
 const firstShot = (game: ReturnType<typeof create>) =>
   game.drainEvents().find((e) => e.type === "shot");
@@ -73,10 +73,10 @@ test("an unknown priority is rejected and the setting is unchanged", () => {
   expect(game.snapshot().targeting).toBe("nearest");
 });
 
-test("the setting carries into the next Run but cannot change after one ends", () => {
+test("the setting cannot change after a Run ends and resets with the next Run", () => {
   const game = create(5);
   game.submit({ type: "target", priority: "strongest" });
-  game.advance(20000);
+  game.advance(20000); // long enough for any Run to end
   expect(game.snapshot().phase).not.toBe("running");
   game.drainEvents();
   game.submit({ type: "target", priority: "fastest" });
@@ -85,6 +85,6 @@ test("the setting carries into the next Run but cannot change after one ends", (
   expect(game.snapshot()).toMatchObject({
     tick: 0,
     phase: "running",
-    targeting: "strongest",
+    targeting: "nearest",
   });
 });
