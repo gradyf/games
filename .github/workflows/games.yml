@@ -1,5 +1,8 @@
 name: Games
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
@@ -41,3 +44,68 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+
+  approve:
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.repository == 'gradyf/games' &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'gradyf' &&
+      github.actor == 'gradyf' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # No checkout or PR code in this job. Leave automation changes for manual review.
+      - name: Check changed paths and prior approvals
+        id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          files=$(gh api --paginate --slurp "$api/files?per_page=100")
+          count=$(gh api "$api" --jq .changed_files)
+          if ! jq -e --argjson count "$count" '
+            add | length == $count and all(.[] |
+              [.filename, .previous_filename] | all(.[] | strings; startswith(".github/") | not))
+          ' <<< "$files" >/dev/null; then
+            echo "Manual review required for automation changes or incomplete file lists."
+            exit 0
+          fi
+          reviews=$(gh api --paginate --slurp "$api/reviews?per_page=100")
+          if jq -e --arg sha "$HEAD_SHA" 'add | any(.[] |
+            .user.login == "engineering-game-bot[bot]" and .commit_id == $sha and .state == "APPROVED")' <<< "$reviews" >/dev/null; then
+            exit 0
+          fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+      - name: Request a repository-scoped review token
+        if: steps.policy.outputs.eligible == 'true'
+        uses: actions/create-github-app-token@v2
+        id: reviewer
+        with:
+          app-id: ${{ secrets.REVIEWER_APP_ID }}
+          private-key: ${{ secrets.REVIEWER_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Approve only the tested revision
+        if: steps.policy.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ steps.reviewer.outputs.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          current=$(gh api "$api")
+          jq -e --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .state == "open" and .draft == false and .base.ref == "main" and
+            .head.repo.full_name == $repo and .head.sha == $sha and .user.login == "gradyf"
+          ' <<< "$current" >/dev/null || exit 0
+          gh api -X POST "$api/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA" \
+            -f body="Automated approval after Games CI passed for $HEAD_SHA." \
+            --jq '.state' | grep -x APPROVED
