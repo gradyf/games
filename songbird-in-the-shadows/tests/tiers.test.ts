@@ -1,10 +1,11 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create } from "../src/sim";
 
 test("only wins unlock the next Tier, and locked Tiers cannot start", () => {
   const game = create(6);
   game.advance(20000);
-  expect(game.snapshot().meta.highestTier).toBe(1);
+  expect(game.snapshot().meta.highestTier).toBeUndefined();
   game.submit({ type: "restart", tier: 2 });
   expect(game.snapshot().phase).toBe("lost");
   game.submit({ type: "restart" });
@@ -22,12 +23,8 @@ test("higher Tiers strengthen Enemies and introduce faster violet darts", () => 
     const game = create(
       1,
       {
+        ...returning,
         highestTier: 3,
-        maxSpeed: 2,
-        essence: 0,
-        maxHealth: 0,
-        range: 0,
-        collection: [],
       },
       tier,
     );

@@ -567,11 +567,6 @@ header .count strong {
   font-size: 15px;
   line-height: 1.5;
 }
-.cards[hidden],
-#consumables[hidden],
-#abilities[hidden] {
-  display: none;
-}
 progress,
 progress::-webkit-progress-bar,
 progress::-webkit-progress-value {
@@ -615,4 +610,37 @@ progress::-webkit-progress-value {
   #upgrades button {
     padding: 9px;
   }
+}
+
+[hidden] {
+  display: none !important;
+}
+main:has(aside[hidden]) #field {
+  right: 0;
+}
+#reveal {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 2;
+  max-width: min(365px, 55%);
+  padding: 14px 18px;
+  background: linear-gradient(115deg, #172f41fa, #091727fa);
+  color: #d1e4f1;
+  border: 1px solid #97794b;
+  border-left: 3px solid #ffda98;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px #02091faa;
+  font: 14px/1.45 system-ui;
+  pointer-events: none;
+}
+#reveal strong {
+  display: block;
+  font-size: 21px;
+  margin-bottom: 4px;
+}
+section #reveal {
+  position: static;
+  margin: 0 auto 18px;
+  max-width: 640px;
 }

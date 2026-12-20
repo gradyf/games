@@ -97,7 +97,7 @@ export function battlefield(scene: Phaser.Scene) {
       beam = { ...point(enemy.angle, enemy.distance), tick };
     },
     draw(previous: Snapshot, state: Snapshot, alpha: number) {
-      if (range !== state.shop.range.value) {
+      if (state.shop && range !== state.shop.range.value) {
         range = state.shop.range.value;
         layout();
       }
@@ -120,7 +120,7 @@ export function battlefield(scene: Phaser.Scene) {
       if (state.health < previous.health)
         effects.lineStyle(6, 0xff7060, 0.8).strokeCircle(0, 0, 52);
       for (const e of state.enemies) {
-        const heavy = !e.dart && e.maxHp > baseHp(state.tier, state.wave);
+        const heavy = !e.dart && e.maxHp > baseHp(state.tier ?? 1, state.wave);
         const { size, tint } = appearance(e, heavy);
         let moth = moths.get(e.id);
         if (!moth) {

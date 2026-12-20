@@ -1,12 +1,9 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore, type CardId, type Meta } from "../src/sim";
 
 const meta = (collection: CardId[]): Meta => ({
-  highestTier: 1,
-  essence: 0,
-  maxHealth: 0,
-  range: 0,
-  maxSpeed: 2,
+  ...returning,
   collection,
 });
 
@@ -62,7 +59,7 @@ test("a click casts a ready Ability, then it waits out its cooldown", () => {
       remainingHp: hp - Math.min(3, hp),
     });
   }
-  expect(game.snapshot().abilities[0].cooldown).toBe(400);
+  expect(game.snapshot().abilities![0].cooldown).toBe(400);
   // Cast at tick T, still cooling at T + 399, ready again at T + 400 (20 s).
   game.advance(398);
   game.submit({ type: "cast", card: "bomb" });
@@ -94,7 +91,7 @@ test("Freeze holds every Enemy still for 4 seconds", () => {
   expect(sample.distance).toBeLessThan(
     still.find((s) => s.id === sample.id)!.distance,
   );
-  expect(game.snapshot().abilities[0].cooldown).toBe(500 - 80);
+  expect(game.snapshot().abilities![0].cooldown).toBe(500 - 80);
 });
 
 test("Heal restores 25 health, up to the Tower's maximum", () => {
@@ -127,7 +124,7 @@ test("Heal at full health still uses its cooldown but heals nothing", () => {
   const events = game.drainEvents();
   expect(events.filter((e) => e.type === "cast")).toHaveLength(1);
   expect(events.filter((e) => e.type === "heal")).toEqual([]);
-  expect(game.snapshot().abilities[0].cooldown).toBe(600);
+  expect(game.snapshot().abilities![0].cooldown).toBe(600);
 });
 
 test("an Ability switched to fire on its own casts whenever it is ready", () => {
@@ -144,7 +141,7 @@ test("an Ability switched to fire on its own casts whenever it is ready", () => 
       expect.objectContaining({ card: "bomb", auto: true, tick: first + t }),
     ),
   );
-  expect(game.snapshot().abilities[0].auto).toBe(true);
+  expect(game.snapshot().abilities![0].auto).toBe(true);
   game.submit({ type: "autoCast", card: "bomb", on: false });
   game.advance(1000);
   expect(game.drainEvents().filter((e) => e.type === "cast")).toEqual([]);
@@ -162,7 +159,7 @@ test("a click and an automatic cast in the same tick cast once, from the click",
   game.advance(1);
   const casts = game.drainEvents().filter((e) => e.type === "cast");
   expect(casts).toEqual([expect.objectContaining({ auto: false })]);
-  expect(game.snapshot().abilities[0].cooldown).toBe(400);
+  expect(game.snapshot().abilities![0].cooldown).toBe(400);
 });
 
 test("an Ability already taken is not offered again in that Run", () => {

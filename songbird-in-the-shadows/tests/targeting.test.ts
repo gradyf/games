@@ -1,9 +1,10 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore } from "../src/sim";
 
 // Three Enemies in range, each best on a different measure.
 function field() {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(180);
   const save = game.serialise();
   const base = save.state.enemies[0];
@@ -74,7 +75,7 @@ test("an unknown priority is rejected and the setting is unchanged", () => {
 });
 
 test("the setting cannot change after a Run ends and resets with the next Run", () => {
-  const game = create(5);
+  const game = create(5, returning);
   game.submit({ type: "target", priority: "strongest" });
   game.advance(20000); // long enough for any Run to end
   expect(game.snapshot().phase).not.toBe("running");

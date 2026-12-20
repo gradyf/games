@@ -1,8 +1,9 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore } from "../src/sim";
 
 test("only kills earn Gold, including during the first Wave", () => {
-  const game = create(5);
+  const game = create(5, returning);
   expect(game.snapshot().gold).toBe(0);
   game.advance(180);
   const events = game.drainEvents();
@@ -13,15 +14,15 @@ test("only kills earn Gold, including during the first Wave", () => {
 });
 
 test("ordered purchases pay escalating prices and reject overspending", () => {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(250);
   const before = game.snapshot();
   expect(before.gold).toBeGreaterThanOrEqual(9);
   game.drainEvents();
   for (let i = 0; i < 3; i++) game.submit({ type: "buy", stat: "damage" });
   game.advance(1);
-  expect(game.snapshot().gold).toBe(before.gold - 9);
-  expect(game.snapshot().shop.damage).toMatchObject({ value: 3, price: 12 });
+  expect(game.snapshot().gold).toBe(before.gold! - 9);
+  expect(game.snapshot().shop!.damage).toMatchObject({ value: 3, price: 12 });
   expect(
     game
       .drainEvents()
@@ -36,7 +37,7 @@ test("ordered purchases pay escalating prices and reject overspending", () => {
 });
 
 test("range reaches a distant Enemy and attack speed shortens the next interval", () => {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(180);
   const save = game.serialise();
   save.state.enemies = [
@@ -57,7 +58,7 @@ test("range reaches a distant Enemy and attack speed shortens the next interval"
 });
 
 test("max health preserves missing health and regeneration heals up to the new limit", () => {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(180);
   const save = game.serialise();
   save.state.health = 99;
@@ -75,7 +76,7 @@ test("max health preserves missing health and regeneration heals up to the new l
 });
 
 test("a new Run resets all purchases, prices and Gold", () => {
-  const game = create(5);
+  const game = create(5, returning);
   const initial = game.snapshot();
   game.advance(500);
   for (const stat of [

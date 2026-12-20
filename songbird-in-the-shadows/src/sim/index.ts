@@ -1,3 +1,5 @@
+import { milestones, available, type System } from "./unfolding";
+export * from "./unfolding";
 import { seeder, next } from "./random";
 import {
   cards,
@@ -66,6 +68,7 @@ export type Event = { tick: number } & (
       gold: number;
       reward: number;
     }
+  | { type: "revealed"; system: System }
   | { type: "won" | "lost" }
   | { type: "draft"; offer: CardId[] }
   | { type: "picked"; card: CardId; command: Stamped }
@@ -76,6 +79,7 @@ export type Event = { tick: number } & (
   | { type: "restart" | "targeted" | "rejected"; command: Stamped }
 );
 export type Meta = {
+  clears: number;
   highestTier: number;
   maxSpeed: number;
   essence: number;
@@ -88,9 +92,15 @@ export const speedCap = 4;
 export const permanentStats = ["maxHealth", "range", "maxSpeed"] as const;
 export type PermanentStat = (typeof permanentStats)[number];
 export const upgradeStep = 2;
-export function upgradePrice(meta: Meta, stat: PermanentStat) {
-  if (stat === "maxSpeed" && meta.maxSpeed >= speedCap) return undefined;
-  const level = stat === "maxSpeed" ? meta.maxSpeed - baseMaxSpeed : meta[stat];
+export function upgradePrice(meta: Snapshot["meta"], stat: PermanentStat) {
+  const value = meta[stat];
+  if (
+    meta.clears < milestones.upgrades ||
+    value === undefined ||
+    (stat === "maxSpeed" && value >= speedCap)
+  )
+    return undefined;
+  const level = stat === "maxSpeed" ? value - baseMaxSpeed : value;
   return 10 * (level + 1);
 }
 function unlocked(meta: Meta, tier: number) {
@@ -106,7 +116,7 @@ function initial(seed: number, meta: Meta, tier: number) {
     earned: 0,
     random: seeder(seed, 1),
     draftStream: seeder(seed, 3),
-    deck: [...meta.collection],
+    deck: meta.collection.filter((id) => available(meta.clears, id)),
     draft: [] as CardId[],
     cards: [] as CardId[],
     abilities: [] as Ability[],
@@ -135,8 +145,66 @@ function initial(seed: number, meta: Meta, tier: number) {
     shots: 0,
   };
 }
-export type Snapshot = ReturnType<typeof initial>;
-export type Stat = keyof Snapshot["shop"];
+type State = ReturnType<typeof initial>;
+export type Stat = keyof State["shop"];
+type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+export type Snapshot = Optional<
+  Omit<State, "meta">,
+  | "shop"
+  | "gold"
+  | "tier"
+  | "targeting"
+  | "potions"
+  | "consumables"
+  | "draftStream"
+  | "deck"
+  | "cards"
+  | "draft"
+  | "abilities"
+  | "frozen"
+> & {
+  meta: Optional<
+    Meta,
+    "range" | "maxHealth" | "maxSpeed" | "highestTier" | "collection"
+  >;
+};
+// Save data retains the full combat state. Players see only revealed systems.
+function snapshot(state: State): Snapshot {
+  const view: Snapshot = copy(state);
+  const { clears, highestTier } = state.meta;
+  if (highestTier === 1) {
+    delete view.tier;
+    delete view.meta.highestTier;
+  }
+  if (clears < milestones.shop) {
+    delete view.shop;
+    delete view.gold;
+  }
+  if (clears < milestones.upgrades) {
+    delete view.meta.range;
+    delete view.meta.maxHealth;
+  }
+  if (clears < milestones.speed) delete view.meta.maxSpeed;
+  if (clears < milestones.targeting) delete view.targeting;
+  if (clears < milestones.potions) delete view.potions;
+  if (clears < milestones.consumables) delete view.consumables;
+  if (clears < milestones.cards) {
+    delete view.deck;
+    delete view.draft;
+    delete view.draftStream;
+    delete view.cards;
+    delete view.meta.collection;
+  }
+  if (view.meta.collection)
+    view.meta.collection = view.meta.collection.filter((id) =>
+      available(clears, id),
+    );
+  if (clears < milestones.abilities) {
+    delete view.abilities;
+    delete view.frozen;
+  }
+  return view;
+}
 
 // Limit opening HP so the Tower can earn Gold before its first upgrade.
 export function baseHp(tier: number, wave: number) {
@@ -146,7 +214,7 @@ export function baseHp(tier: number, wave: number) {
   return Math.min(tier + 1, wave <= 10 ? 6 : 8);
 }
 function enemyStats(
-  { tier, wave, random }: Snapshot,
+  { tier, wave, random }: State,
   sector: number,
   boss: boolean,
   dart: boolean,
@@ -183,7 +251,7 @@ type Command =
   | { type: "autoCast"; card: CardId; on: boolean };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
-  state: Snapshot;
+  state: State;
   events: Event[];
   pending: Stamped[];
   sequence: number;
@@ -196,6 +264,7 @@ function copy<T>(value: T): T {
 export function create(
   seed: number,
   meta: Meta = {
+    clears: 0,
     highestTier: 1,
     maxSpeed: baseMaxSpeed,
     essence: 0,
@@ -343,6 +412,7 @@ export function restore(save: Save) {
       command.type === "buyCard" &&
       between() &&
       isCard(command.card) &&
+      available(state.meta.clears, command.card) &&
       !state.meta.collection.includes(command.card) &&
       state.meta.essence >= cards[command.card].price
     ) {
@@ -360,6 +430,7 @@ export function restore(save: Save) {
     }
     if (
       command.type === "buy" &&
+      state.meta.clears >= milestones.shop &&
       state.phase === "running" &&
       Object.hasOwn(state.shop, command.stat)
     ) {
@@ -382,6 +453,7 @@ export function restore(save: Save) {
     }
     if (
       command.type === "buyPotion" &&
+      state.meta.clears >= milestones.potions &&
       state.phase === "running" &&
       state.gold >= state.potions.price
     ) {
@@ -400,6 +472,7 @@ export function restore(save: Save) {
     }
     if (
       command.type === "usePotion" &&
+      state.meta.clears >= milestones.potions &&
       state.phase === "running" &&
       state.potions.held > 0 &&
       state.health < state.shop.maxHealth.value
@@ -441,6 +514,7 @@ export function restore(save: Save) {
     }
     if (
       command.type === "target" &&
+      state.meta.clears >= milestones.targeting &&
       state.phase === "running" &&
       targetingPriorities.includes(command.priority)
     ) {
@@ -598,8 +672,17 @@ export function restore(save: Save) {
       });
       state.earned += reward;
       state.meta.essence += reward;
+      state.meta.clears++;
+      for (const system of Object.keys(
+        milestones,
+      ) as (keyof typeof milestones)[]) {
+        if (state.meta.clears === milestones[system])
+          events.push({ type: "revealed", system, tick });
+      }
       if (state.wave === totalWaves) {
         state.phase = "won";
+        if (state.meta.highestTier === 1)
+          events.push({ type: "revealed", system: "tiers", tick });
         state.meta.highestTier = Math.max(
           state.meta.highestTier,
           state.tier + 1,
@@ -620,7 +703,7 @@ export function restore(save: Save) {
         throw new RangeError("Expected whole ticks");
       let ticks = 0;
       while (ticks < count && state.phase === "running") {
-        if (capturePrevious && ticks === count - 1) previous = copy(state);
+        if (capturePrevious && ticks === count - 1) previous = snapshot(state);
         step();
         ticks++;
       }
@@ -641,7 +724,7 @@ export function restore(save: Save) {
       else apply(command);
     },
     serialise: (): Save => copy({ state, events, pending, sequence, seeds }),
-    snapshot: () => copy(state),
+    snapshot: () => snapshot(state),
     drainEvents() {
       const result = events;
       events = [];

@@ -1,3 +1,14 @@
+import { returning } from "../tests/returning";
+import type { Page } from "@playwright/test";
+async function returningPlayer(page: Page) {
+  await page.addInitScript((meta) => {
+    if (!localStorage.getItem("songbird:progress"))
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      );
+  }, returning);
+}
 import { testSeed } from "../src/app";
 import { bossPlan, purchaseInterval } from "../tests/bossPlan";
 import { create, type CardId } from "../src/sim";
@@ -78,6 +89,7 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
   page,
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await returningPlayer(page);
   await page.goto(url(4174));
   await page.waitForFunction(() => !!window.songbird);
   await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
@@ -91,7 +103,7 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
   await page.clock.runFor(80);
   await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
   await page.clock.runFor(96);
-  const expected = create(testSeed);
+  const expected = create(testSeed, returning);
   // At 2×, 3080 ms earns 123 ticks and leaves 10 ms toward the next.
   expected.advance(123);
   expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
@@ -115,6 +127,7 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
 test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
   page,
 }) => {
+  await returningPlayer(page);
   await page.goto(url(4174));
   await page.waitForFunction(() => !!window.songbird);
   const shop = page.getByRole("complementary", { name: "Shop" });
@@ -138,9 +151,10 @@ test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
 test("buy Potions at rising prices and use one to heal the Tower", async ({
   page,
 }) => {
+  await returningPlayer(page);
   await page.goto(url(4174));
   await page.waitForFunction(() => !!window.songbird);
-  const expected = create(testSeed);
+  const expected = create(testSeed, returning);
   const step = async (ticks: number) => {
     expected.advance(ticks);
     const actual = await page.evaluate((t) => {
@@ -174,6 +188,7 @@ test("a purchase cannot affect ticks due before the click", async ({
   page,
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await returningPlayer(page);
   await page.goto(url(4174));
   await page.waitForFunction(() => !!window.songbird);
   await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
@@ -213,6 +228,7 @@ test("bank Essence, buy a permanent upgrade and retain it across reloads", async
 test("export local Run history with ordered combat, controls and outcomes", async ({
   page,
 }) => {
+  await returningPlayer(page);
   await page.goto(url(4174));
   await page.waitForFunction(() => !!window.songbird);
   await page.getByRole("button", { name: "Change speed" }).click();
@@ -310,6 +326,7 @@ test("win, choose Tier 2 and return to Tier 1 after reloading", async ({
 test("Targeting Priority steers the Tower and resets with the next Run", async ({
   page,
 }) => {
+  await returningPlayer(page);
   await page.goto(url(4174));
   await page.waitForFunction(() => !!window.songbird);
   const targeting = page.getByRole("group", { name: "Targeting Priority" });
@@ -317,10 +334,10 @@ test("Targeting Priority steers the Tower and resets with the next Run", async (
   await expect(targeting.getByRole("radio", { name: "Nearest" })).toBeChecked();
   await targeting.locator("label", { hasText: "Strongest" }).click();
   await expect(strongest).toBeChecked();
-  const expected = create(testSeed);
+  const expected = create(testSeed, returning);
   expected.submit({ type: "target", priority: "strongest" });
   expected.advance(400);
-  const nearest = create(testSeed);
+  const nearest = create(testSeed, returning);
   nearest.advance(400);
   const actual = await page.evaluate(() => {
     window.songbird.advance(400);
@@ -364,11 +381,7 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
   page,
 }) => {
   const meta = {
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
   };
   await page.goto(url(4174));
@@ -412,11 +425,7 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
   page,
 }) => {
   const meta = {
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
   };
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
@@ -487,6 +496,7 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
   const expected = create(
     testSeed,
     {
+      clears: 39,
       highestTier: 2,
       essence: 19,
       maxHealth: 0,
@@ -517,11 +527,7 @@ test("pick an Ability, cast it by click, watch its cooldown, then let it fire on
   page,
 }) => {
   const meta = {
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["bomb"] as CardId[],
   };
   await page.goto(url(4174));
@@ -581,11 +587,7 @@ test("pick a Consumable in a Draft and use it like a Potion", async ({
   page,
 }) => {
   const meta = {
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["firepot"] as CardId[],
   };
   await page.goto(url(4174));
@@ -636,12 +638,8 @@ for (const speed of [1, 4]) {
     await page.clock.install();
     await page.goto(url(4174));
     const meta = {
-      highestTier: 1,
-      collection: [],
-      maxHealth: 0,
-      range: 0,
+      ...returning,
       maxSpeed: 4,
-      essence: 0,
     };
     await page.evaluate(
       (meta) =>
@@ -688,22 +686,24 @@ test("Tier selection previews rewards and a Boss bonus spends surplus Gold", asy
   page,
 }) => {
   await page.goto(url(4174));
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "songbird:progress",
-      JSON.stringify({
-        version: 5,
-        revision: 1,
-        meta: {
-          highestTier: 6,
-          range: 1,
-          maxHealth: 1,
-          essence: 23,
-          maxSpeed: 4,
-          collection: [],
-        },
-      }),
-    ),
+  await page.evaluate(
+    (returning) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({
+          version: 5,
+          revision: 1,
+          meta: {
+            ...returning,
+            highestTier: 6,
+            range: 1,
+            maxHealth: 1,
+            essence: 23,
+            maxSpeed: 4,
+          },
+        }),
+      ),
+    returning,
   );
   await page.reload();
   const tier = page.getByLabel("Run Tier");
@@ -721,8 +721,63 @@ test("Tier selection previews rewards and a Boss bonus spends surplus Gold", asy
   await page.evaluate(() => window.songbird.advance(1));
   await expect(bonus).toContainText("120 Gold");
   expect(
-    await page.evaluate(() => window.songbird.snapshot().shop.bossDamage.value),
+    await page.evaluate(
+      () => window.songbird.snapshot().shop!.bossDamage.value,
+    ),
   ).toBe(3);
   await page.evaluate(() => window.songbird.advance(20000));
   await expect(page.getByText(/fire earlier/)).toBeVisible();
+});
+
+test("first clears reveal the Shop and speed once, even across reloads", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  for (const selector of [
+    "aside",
+    "#speed",
+    "#current-tier",
+    "#essence",
+    "#targeting",
+    "#potions",
+  ])
+    await expect(page.locator(selector)).toBeHidden();
+  await page.evaluate(() => window.songbird.advance(500));
+  await expect(page.locator("aside")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Shop");
+  await expect(page.locator("#speed")).toBeHidden();
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  await expect(page.locator("aside")).toBeVisible();
+  await expect(page.getByRole("status")).toBeHidden();
+  await page.evaluate(() => window.songbird.advance(500));
+  await expect(page.locator("#speed")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Game speed");
+});
+
+test("a first defeat reveals Cards and keeps their effects available on reload", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  const ready = () => page.waitForFunction(() => !!window.songbird);
+  await ready();
+  await page.evaluate(() => window.songbird.advance(20000));
+  await expect(page.getByLabel("Run Tier")).toBeHidden();
+  const store = page.getByRole("group", { name: "Buy Cards" });
+  await expect(store.getByRole("button", { name: /Bomb/ })).toBeVisible();
+  await store.getByRole("button", { name: /Firepot/ }).click();
+  await page.reload();
+  await ready();
+  await expect(page.locator("#targeting")).toBeVisible();
+  await expect(page.locator("#potions")).toBeVisible();
+  await expect(page.getByRole("status")).toBeHidden();
+  await page.evaluate(() => window.songbird.advance(20000));
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Firepot/ })
+    .click();
+  await expect(page.getByRole("button", { name: /Use Firepot/ })).toContainText(
+    "1 held",
+  );
 });

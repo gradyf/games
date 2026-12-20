@@ -45,7 +45,7 @@ test("batched playback reports each Wave clear before victory", () => {
   expect(clears.map((e) => e.wave)).toEqual(
     Array.from({ length: 20 }, (_, i) => i + 1),
   );
-  expect(events.at(-2)).toEqual({
+  expect(clears.at(-1)).toEqual({
     health: game.snapshot().health,
     kills: game.snapshot().kills,
     gold: game.snapshot().gold,

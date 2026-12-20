@@ -1,3 +1,4 @@
+import { returning } from "../tests/returning";
 import { test } from "vitest";
 import { create, tickMs, totalWaves, type Stat, type Event } from "../src/sim";
 
@@ -57,12 +58,10 @@ function run(seed: number, tier: number, plan: Plan) {
   const game = create(
     seed,
     {
+      ...returning,
       highestTier: tier,
-      maxSpeed: 2,
       maxHealth: level,
       range: level,
-      essence: 0,
-      collection: [],
     },
     tier,
   );
@@ -79,7 +78,7 @@ function run(seed: number, tier: number, plan: Plan) {
       continue;
     const { gold, shop } = game.snapshot();
     const stat = queue[0];
-    if (gold >= shop[stat].price) {
+    if (shop && gold !== undefined && gold >= shop[stat].price) {
       game.submit({ type: "buy", stat });
       queue.shift();
     }
@@ -142,7 +141,7 @@ function measure(tier: number, plan: Plan) {
       if (last > 10) after10++;
     }
     hp.push(min);
-    gold.push(end.gold);
+    gold.push(end.gold!);
     minutes.push(end.tick / second / 60);
     earned += end.earned;
   }

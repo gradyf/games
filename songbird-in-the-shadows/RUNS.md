@@ -82,6 +82,30 @@ The report counts Runs earning 3 Gold (three kills), clearing Wave 5
 and winning, plus total picks and Boss purchases. Breaches are averaged
 per Run reaching each five-Wave block. Income uses game time at 1×.
 
+## Unfolding
+
+A new save starts with the Tower, Enemies and Waves. Each Wave cleared on
+any Tier counts once, even in a Run that ends in defeat. Reloading starts
+a new Run and retains the count. No Gold purchases, permanent upgrades,
+Cards or Essence spending are prerequisites.
+
+| Lifetime Waves cleared | What appears |
+| --- | --- |
+| 1 | Shop, Gold earned so far, Essence balance and log export |
+| 2 | 2× game speed |
+| 4 | Targeting Priority |
+| 6 | Potions |
+| 10 | Permanent upgrades between Runs, including faster speeds |
+| 15 | Cards and Drafts. Buy a Card between Runs to start seeing Drafts |
+| 17 | Ability Cards |
+| 19 | Consumable Cards |
+| First victory | Tier selection, with Tier 2 available |
+
+The simulation emits a single `revealed` event per milestone. The browser
+queues short explanations even when several milestones occur in one batch.
+The snapshot omits hidden systems. The full simulation save keeps internal
+values such as Gold, so picking up the Shop never costs the first Wave's kills.
+
 ## Durable progress
 
 The driver in `src/app.ts` loads Meta-progression before creating the simulation.
@@ -93,9 +117,12 @@ Reload starts a fresh Run. No offline credit or interrupted combat is restored.
 `songbird:progress` holds an envelope like
 
 ```json
-{"version":5,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3,"collection":[]}}
+{"version":6,"revision":21,"meta":{"clears":20,"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3,"collection":[]}}
 ```
 
+Version 6 adds `clears`. Versions 1–5 receive credit for 19 clears so
+returning players retain all previously available systems. Tier selection
+continues to depend on the highest unlocked Tier.
 The two stats count purchases. Version 2 saves start at Tier 1.
 Winning unlocks the next Tier in the final reward write. Replaying a lower
 Tier never reduces the highest unlock. Once Tier 2 is available, reload

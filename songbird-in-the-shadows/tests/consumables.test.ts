@@ -1,19 +1,16 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore, type CardId, type Meta } from "../src/sim";
 
 const owning = (collection: CardId[]): Meta => ({
-  highestTier: 1,
-  essence: 0,
-  maxHealth: 0,
-  range: 0,
-  maxSpeed: 2,
+  ...returning,
   collection,
 });
 
 test("a Consumable picked in a Draft is held until used", () => {
   const game = create(5, owning(["firepot", "frostFlask", "draught"]));
   expect(game.advance(20000)).toMatchObject({ reason: "waiting" });
-  expect([...game.snapshot().draft].sort()).toEqual([
+  expect([...game.snapshot().draft!].sort()).toEqual([
     "draught",
     "firepot",
     "frostFlask",
@@ -115,7 +112,7 @@ test("Consumables stack across Drafts, are spent one at a time, and a new Run st
   expect(game.snapshot().consumables).toEqual([{ card: "firepot", held: 1 }]);
   game.advance(100000);
   while (game.snapshot().phase === "draft") {
-    game.submit({ type: "pick", card: game.snapshot().draft[0] });
+    game.submit({ type: "pick", card: game.snapshot().draft![0] });
     game.advance(100000);
   }
   game.submit({ type: "restart" });

@@ -1,3 +1,4 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create } from "../src/sim";
 
@@ -23,7 +24,7 @@ test("permanent speed upgrades spend Essence between Runs and stop at 4×", () =
 
 test("the same commands at the same ticks produce identical Runs at 1× through 4×", () => {
   function play(speed: number) {
-    const game = create(5);
+    const game = create(5, returning);
     for (let tick = 0; tick < 120; tick += speed) game.advance(speed);
     game.submit({ type: "buy", stat: "damage" });
     game.submit({ type: "target", priority: "fastest" });

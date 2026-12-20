@@ -19,9 +19,11 @@
         />
       </svg>
       <h1>Songbird <i>in the</i> Shadows</h1>
-      <div class="count"><strong id="essence">0</strong> Essence</div>
-      <button id="export">Export Run logs</button>
-      <span id="current-tier" class="count"></span>
+      <div id="bank" hidden class="count">
+        <strong id="essence">0</strong> Essence
+      </div>
+      <button hidden id="export">Export Run logs</button>
+      <span hidden id="current-tier" class="count"></span>
       <div class="journey">
         <div class="wave"><span>Wave</span> <strong>1 / 20</strong></div>
         <div id="track" aria-hidden="true"></div>
@@ -32,12 +34,12 @@
       <div id="boss" hidden>
         <span></span><progress aria-label="Boss health"></progress>
       </div>
-      <aside aria-label="Shop">
+      <aside hidden aria-label="Shop">
         <div class="balance">
           Shop <span><strong id="gold">0</strong> Gold</span>
         </div>
         <div id="offers"></div>
-        <div id="potions" role="group" aria-label="Potions">
+        <div hidden id="potions" role="group" aria-label="Potions">
           <button id="buy-potion">Potion <b></b><span></span></button>
           <button id="use-potion">Use Potion <b></b></button>
         </div>
@@ -47,7 +49,7 @@
           aria-label="Consumables"
           hidden
         ></div>
-        <fieldset id="targeting">
+        <fieldset hidden id="targeting">
           <legend>Targeting Priority</legend>
         </fieldset>
         <div id="abilities" role="group" aria-label="Abilities" hidden></div>
@@ -90,6 +92,7 @@
           aria-label="Draft"
         ></div>
       </section>
+      <div id="reveal" role="status" hidden><strong></strong><span></span></div>
     </main>
     <div role="alert">
       <span id="warning"></span> <span id="log-warning"></span>
@@ -102,7 +105,7 @@
       <div class="count">Enemies slain <strong id="kills">0</strong></div>
       <div class="controls">
         <small hidden id="catchup">Catching up…</small
-        ><button id="speed" aria-label="Change speed">1×</button
+        ><button hidden id="speed" aria-label="Change speed">1×</button
         ><button id="pause" aria-label="Pause"></button>
       </div>
     </footer>
