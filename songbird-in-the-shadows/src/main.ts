@@ -1,3 +1,7 @@
+import { browserHistory } from "./historyStore";
+import { browserProgress } from "./browserProgress";
+import { runHistory } from "./history";
+import { permanentStats, upgradePrice, upgradeStep } from "./app";
 import Phaser from "phaser";
 import {
   driver,
@@ -13,9 +17,18 @@ const testing = import.meta.env.MODE === "e2e";
 const app = driver(
   testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
   testing,
+  await browserProgress(),
 );
 const get = (selector: string) =>
   document.querySelector<HTMLElement>(selector)!;
+const history = runHistory(
+  app,
+  browserHistory(),
+  () =>
+    (get("#log-warning").textContent =
+      "Run logs unavailable. Check browser storage."),
+);
+get("#export").onclick = () => history.download();
 const labels: Record<Stat, string> = {
   damage: "Damage",
   attackSpeed: "Attack speed",
@@ -69,6 +82,23 @@ function showTargeting(state: Snapshot, catchingUp: boolean) {
     input.disabled = catchingUp || state.phase !== "running";
   }
 }
+const upgrades = permanentStats.map((stat) => {
+  const button = document.createElement("button");
+  button.onclick = () => app.upgrade(stat);
+  get("#upgrades").append(button);
+  return ({ meta }: Snapshot) => {
+    const price = upgradePrice(meta[stat]);
+    button.textContent =
+      "Permanent " +
+      labels[stat].toLowerCase() +
+      " +" +
+      upgradeStep +
+      " · " +
+      price +
+      " Essence";
+    button.disabled = meta.essence < price;
+  };
+});
 const pause = get("#pause");
 pause.onclick = () => {
   const stopped = app.pause();
@@ -104,6 +134,12 @@ function create(this: Phaser.Scene) {
       get(".wave span").textContent = waveName;
       get(".wave strong").textContent = progress;
       get("section small").textContent = waveName + " " + progress;
+      get("#warning").textContent = app.saveWarning();
+      get("#essence").textContent = String(current.meta.essence);
+      if (current.phase !== "running") {
+        get("#earned").textContent = current.earned + " Essence earned";
+        for (const update of upgrades) update(current);
+      }
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
       showTargeting(current, catchingUp);

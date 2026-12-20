@@ -153,6 +153,87 @@ test("a purchase cannot affect ticks due before the click", async ({
   expect(purchases).toMatchObject([{ tick: 131 }]);
 });
 
+test("bank Essence, buy a permanent upgrade and retain it across reloads", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.evaluate(() => window.songbird.advance(20000));
+  await expect(page.locator("#earned")).toHaveText("19 Essence earned");
+  const health = page.getByRole("button", { name: /Permanent max health/ });
+  await health.click();
+  await expect(health).toContainText("20 Essence");
+  await expect(health).toBeDisabled();
+  await page.getByText("Start new Run").click();
+  await expect(page.locator("#health")).toHaveText("102 / 102");
+  await page.reload();
+  await expect(page.locator("#essence")).toHaveText("9");
+  await expect(page.locator("#health")).toHaveText("102 / 102");
+});
+
+test("export local Run history with ordered combat, controls and outcomes", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.getByRole("button", { name: "Change speed" }).click();
+  await page.evaluate(() => window.songbird.advance(20000));
+  await page.getByText("Start new Run").click();
+  await page.evaluate(() => window.songbird.advance(20000));
+  await expect(page.locator("#earned")).toHaveText("30 Essence earned");
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  await page.evaluate(() => {
+    localStorage.removeItem("songbird:progress");
+    window.songbird.advance(500);
+  });
+  await expect(page.locator("#warning")).toContainText("Reload");
+  const download = page.waitForEvent("download");
+  await page.getByText("Export Run logs").click();
+  const { readFile } = await import("node:fs/promises");
+  const { runs } = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
+  expect(runs).toHaveLength(3);
+  expect(runs[2].waves[0]).toMatchObject({
+    saved: false,
+    saveWarning: expect.stringContaining("Reload"),
+  });
+  expect(runs[0]).toMatchObject({
+    seed: 5,
+    summary: { phase: "lost", earned: 19 },
+  });
+  expect(runs[0].events[0]).toMatchObject({ type: "speed", speed: 2 });
+  expect(runs[0].events.at(-1).type).toBe("restart");
+  expect(runs[1].summary).toMatchObject({ phase: "won", earned: 30 });
+  expect(runs[1].waves).toHaveLength(20);
+  expect(runs[1].waves.at(-1)).toMatchObject({
+    wave: 20,
+    health: 7,
+    reward: 11,
+    saved: true,
+  });
+  expect(runs[1].events).toContainEqual(
+    expect.objectContaining({ type: "won" }),
+  );
+});
+
+test("only one open tab can bank rewards", async ({ page, context }) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const second = await context.newPage();
+  await second.goto(url(4174));
+  await second.waitForFunction(() => !!window.songbird);
+  await expect(second.locator("#warning")).toContainText("another tab");
+  await Promise.all([
+    page.evaluate(() => window.songbird.advance(500)),
+    second.evaluate(() => window.songbird.advance(20000)),
+  ]);
+  await second.close();
+  await page.reload();
+  await expect(page.locator("#essence")).toHaveText("1");
+});
+
 test("Targeting Priority steers the Tower and resets with the next Run", async ({
   page,
 }) => {
