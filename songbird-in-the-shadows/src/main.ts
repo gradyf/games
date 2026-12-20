@@ -1,9 +1,9 @@
 import Phaser from "phaser";
-import { driver, observe } from "./app";
+import { driver, observe, totalWaves } from "./app";
 import { battlefield, preloadInk } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
 const app = driver(
-  testing ? 6 : crypto.getRandomValues(new Uint32Array(1))[0],
+  testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
   testing,
 );
 const get = (selector: string) =>
@@ -38,12 +38,17 @@ function create(this: Phaser.Scene) {
       for (const control of document.querySelectorAll(".controls button"))
         (control as HTMLButtonElement).disabled =
           catchingUp || current.phase !== "running";
+      const waveName = current.wave === totalWaves ? "Boss Wave" : "Wave";
+      const progress = current.wave + " / " + totalWaves;
+      get(".wave span").textContent = waveName;
+      get(".wave strong").textContent = progress;
+      get("section small").textContent = waveName + " " + progress;
       get("#health").textContent = current.health + " / 100";
       document.querySelector("progress")!.value = current.health;
       get("#kills").textContent = String(current.kills);
       get("section").hidden = current.phase === "running";
       get("h2").textContent =
-        current.phase === "won" ? "Wave cleared" : "Tower fallen";
+        current.phase === "won" ? "Run won" : "Tower fallen";
       last = current;
     }
   });

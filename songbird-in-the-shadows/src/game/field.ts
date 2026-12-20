@@ -78,7 +78,8 @@ export function battlefield(scene: Phaser.Scene) {
       for (const e of state.enemies) {
         let moth = moths.get(e.id);
         if (!moth) {
-          moth = scene.add.image(0, 0, "enemy").setDisplaySize(32, 32);
+          const size = e.boss ? 60 : 32;
+          moth = scene.add.image(0, 0, "enemy").setDisplaySize(size, size);
           units.addAt(moth, 0);
           moths.set(e.id, moth);
         }
@@ -91,7 +92,7 @@ export function battlefield(scene: Phaser.Scene) {
         moth
           .setPosition(x, y)
           .setRotation(((e.angle + 180) * Math.PI) / 180)
-          .setTint(e.hp === 2 ? 0xffffff : wounded);
+          .setTint(e.boss ? gold : e.hp === 2 ? 0xffffff : wounded);
       }
       impact.clear();
       const age = beam ? state.tick - beam.tick + alpha : Infinity;

@@ -35,7 +35,7 @@ test("production renders WebGL and exposes no controls for tests", async ({
   });
   expect(failed).toEqual([]);
 });
-test("paused Wave matches headless combat and shows both outcomes", async ({
+test("paused Run matches headless combat and shows both outcomes", async ({
   page,
 }) => {
   await page.goto(url(4174));
@@ -43,23 +43,29 @@ test("paused Wave matches headless combat and shows both outcomes", async ({
     timeout: 5000,
   });
   expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
-  const game = create(6);
-  for (const ticks of [97, 999]) {
+  const game = create(5);
+  const counter = page.locator(".wave");
+  await expect(counter).toHaveText("Wave 1 / 20");
+  for (const ticks of [97, 450, 8500, 1000]) {
     for (let i = 0; i < ticks; i++) game.advance(1);
     const actual = await page.evaluate((t) => {
       window.songbird.advance(t);
       return [window.songbird.snapshot(), window.songbird.drainEvents()];
     }, ticks);
     expect(actual).toEqual([game.snapshot(), game.drainEvents()]);
+    if (ticks === 450) await expect(counter).toHaveText("Wave 2 / 20");
+    if (ticks === 8500) await expect(counter).toHaveText("Boss Wave 20 / 20");
     await expect(page.locator("#health")).toHaveText(
       game.snapshot().health + " / 100",
     );
   }
   await expect(page.getByText("Tower fallen")).toBeVisible();
   await page.getByText("Start new Run").click();
-  await page.evaluate(() => window.songbird.advance(999));
-  await expect(page.getByText("Wave cleared")).toBeVisible();
-  await expect(page.locator("#health")).toHaveText("2 / 100");
+  await expect(counter).toHaveText("Wave 1 / 20");
+  await expect(page.locator("#health")).toHaveText("100 / 100");
+  await page.evaluate(() => window.songbird.advance(10000));
+  await expect(page.getByText("Run won")).toBeVisible();
+  await expect(page.locator("#health")).toHaveText("7 / 100");
 });
 
 test("speed respects initial unlocks and missed frames earn time only once", async ({
@@ -79,7 +85,7 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
   await page.clock.runFor(80);
   await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
   await page.clock.runFor(96);
-  const expected = create(6);
+  const expected = create(5);
   // At 2×, 3080 ms earns 123 ticks and leaves 10 ms toward the next.
   expected.advance(123);
   expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(

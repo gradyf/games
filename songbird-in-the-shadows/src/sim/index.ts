@@ -1,17 +1,19 @@
 import { seeder, next } from "./random";
 
 export const tickMs = 50;
+export const totalWaves = 20;
 const groupSize = 8;
 const groupIntervalSeconds = 7;
 const shotsPerSecond = 2;
 const waveSize = groupSize * 3;
-export const range = 166;
+export const range = 185;
 type Enemy = {
   id: number;
   angle: number;
   distance: number;
   speed: number;
   hp: number;
+  boss: boolean;
 };
 type Event = { tick: number } & (
   | { type: "spawn"; id: number; angle: number; speed: number }
@@ -26,6 +28,8 @@ function initial(seed: number) {
     tick: 0,
     phase: "running" as "running" | "won" | "lost",
     health: 100,
+    wave: 1,
+    waveStart: 1,
     spawned: 0,
     kills: 0,
     enemies: [] as Enemy[],
@@ -73,14 +77,22 @@ export function restore(save: Save) {
     pending = [];
     const enemies = state.enemies;
     if (
-      state.spawned < waveSize &&
-      (tick - 1) % ((groupIntervalSeconds * 1000) / tickMs) === 0
+      state.spawned < state.wave * waveSize &&
+      (tick - state.waveStart) % ((groupIntervalSeconds * 1000) / tickMs) === 0
     ) {
       for (let sector = 0; sector < groupSize; sector++) {
         const angle = (sector + next(state.random)) * (360 / groupSize);
-        const speed = 24 + Math.floor(next(state.random) * 19);
         const id = ++state.spawned;
-        enemies.push({ id, angle, distance: 258, speed, hp: 2 });
+        const boss = state.wave === totalWaves && id % waveSize === 1;
+        const speed = boss ? 8 : 24 + Math.floor(next(state.random) * 19);
+        enemies.push({
+          id,
+          angle,
+          distance: 258,
+          speed,
+          boss,
+          hp: boss ? 12 : 2,
+        });
         events.push({ type: "spawn", tick, id, angle, speed });
       }
     }
@@ -89,7 +101,9 @@ export function restore(save: Save) {
       enemy.distance -= (enemy.speed * tickMs) / 1000;
       if (
         enemy.distance <= range &&
-        (!target || enemy.distance < target.distance)
+        (!target ||
+          enemy.distance < target.distance ||
+          (enemy.distance === target.distance && enemy.id < target.id))
       )
         target = enemy;
     }
@@ -103,17 +117,23 @@ export function restore(save: Save) {
       }
     }
     for (const enemy of enemies) {
-      if (enemy.hp && enemy.distance <= 28) {
+      // Contact and shots land together. A killing shot cannot undo contact.
+      if (enemy.distance <= 28) {
         enemy.hp = 0;
-        state.health = Math.max(0, state.health - 14);
+        state.health = Math.max(0, state.health - (enemy.boss ? 100 : 1));
         events.push({ type: "breach", tick, id: enemy.id });
         if (!state.health) break;
       }
     }
     state.enemies = enemies.filter((e) => e.hp);
     if (!state.health) state.phase = "lost";
-    else if (state.spawned === waveSize && !state.enemies.length)
-      state.phase = "won";
+    else if (state.spawned === state.wave * waveSize && !state.enemies.length) {
+      if (state.wave === totalWaves) state.phase = "won";
+      else {
+        state.wave++;
+        state.waveStart = tick + 1;
+      }
+    }
     if (state.phase !== "running") events.push({ type: state.phase, tick });
   }
   return {
