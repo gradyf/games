@@ -477,6 +477,70 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
   }
 });
 
+test("pick an Ability, cast it by click, watch its cooldown, then let it fire on its own", async ({
+  page,
+}) => {
+  const meta = {
+    highestTier: 1,
+    essence: 0,
+    maxHealth: 0,
+    range: 0,
+    maxSpeed: 2,
+    collection: ["bomb"] as CardId[],
+  };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(testSeed, meta);
+  const step = async (ticks: number) => {
+    expected.advance(ticks);
+    const actual = await page.evaluate((t) => {
+      window.songbird.advance(t);
+      return [window.songbird.snapshot(), window.songbird.drainEvents()];
+    }, ticks);
+    expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+    return actual[1] as { type: string; auto?: boolean }[];
+  };
+  await step(20000);
+  const abilities = page.getByRole("group", { name: "Abilities" });
+  await expect(abilities).toBeHidden();
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Bomb/ })
+    .click();
+  expected.submit({ type: "pick", card: "bomb" });
+  await step(100);
+  const bomb = abilities.getByRole("button", { name: /Bomb/ });
+  await expect(bomb).toContainText("Ready");
+  await bomb.click();
+  expected.submit({ type: "cast", card: "bomb" });
+  await step(1);
+  await expect(bomb).toContainText("20 s");
+  await expect(bomb).toBeDisabled();
+  await step(380);
+  await expect(bomb).toContainText("1 s");
+  await abilities
+    .getByRole("checkbox", { name: "Bomb fires on its own" })
+    .check();
+  expected.submit({ type: "autoCast", card: "bomb", on: true });
+  // Ready again after 19 more ticks, then every 400 ticks: 3 casts in 820.
+  const events = await step(820);
+  expect(events.filter((e) => e.type === "cast")).toEqual(
+    Array(3).fill(expect.objectContaining({ auto: true })),
+  );
+  await expect(
+    abilities.getByRole("checkbox", { name: "Bomb fires on its own" }),
+  ).toBeChecked();
+});
+
 for (const speed of [1, 4]) {
   test(`the Boss survives the first 12 game seconds at ${speed}×`, async ({
     page,
