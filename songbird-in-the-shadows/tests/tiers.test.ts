@@ -21,7 +21,7 @@ test("higher Tiers strengthen Enemies and introduce faster violet darts", () => 
   const opening = (tier: number) => {
     const game = create(
       1,
-      { highestTier: 3, essence: 0, maxHealth: 0, range: 0 },
+      { highestTier: 3, maxSpeed: 2, essence: 0, maxHealth: 0, range: 0 },
       tier,
     );
     game.advance(1);
