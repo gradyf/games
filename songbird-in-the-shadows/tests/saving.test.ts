@@ -110,3 +110,35 @@ test("Tier 6 saves its first extra Essence once after four clears", () => {
     meta: { essence: 28 },
   });
 });
+
+test("version 6 players can save rules while paused before the next tick", () => {
+  const storage = memory();
+  storage.setItem(
+    key,
+    JSON.stringify({
+      version: 6,
+      revision: 4,
+      meta: {
+        highestTier: 1,
+        essence: 2,
+        range: 0,
+        maxHealth: 0,
+        maxSpeed: 2,
+        collection: [],
+        clears: 21,
+      },
+    }),
+  );
+  const app = driver(1, true, storage);
+  expect(app.snapshot().meta.directives).toEqual([]);
+  app.setDirectives([
+    {
+      enabled: true,
+      condition: { type: "wave", wave: 1 },
+      action: { type: "target", priority: "strongest" },
+    },
+  ]);
+  const reloaded = driver(1, true, storage);
+  reloaded.advance(1);
+  expect(reloaded.snapshot().targeting).toBe("strongest");
+});

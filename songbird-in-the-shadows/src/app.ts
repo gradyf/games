@@ -1,6 +1,9 @@
 import { openProgress, type ProgressStorage } from "./progress";
-import type { PermanentStat } from "./sim";
+import type { Directive, PermanentStat } from "./sim";
 export {
+  type Directive,
+  type Action,
+  type Condition,
   available,
   milestones,
   type System,
@@ -11,6 +14,8 @@ export {
   upgradeStep,
 } from "./sim";
 import {
+  validDirectives,
+  totalWaves,
   create,
   tickMs,
   type TargetingPriority,
@@ -152,6 +157,24 @@ export function startDriver(
     },
     target(priority: TargetingPriority) {
       play({ type: "target", priority });
+    },
+    // Edits are durable even while paused. Combat sees them at the usual
+    // command boundary, after any time owed before Save was clicked.
+    setDirectives(directives: Directive[]) {
+      if (
+        catchingUp ||
+        frame().catchingUp ||
+        !current.meta.directives ||
+        !validDirectives(directives, totalWaves)
+      )
+        return false;
+      game.submit({ type: "setDirectives", directives });
+      progress.write({
+        ...game.serialise().state.meta,
+        directives: structuredClone(directives),
+      });
+      publish();
+      return true;
     },
     saveWarning: progress.warning,
     upgrade(stat: PermanentStat) {

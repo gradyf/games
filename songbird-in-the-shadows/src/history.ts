@@ -90,8 +90,11 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
   }
   save(true);
   app.subscribe((events) => {
-    for (const event of events) append(event);
-    if (events.some((e) => e.type === "restart")) {
+    // Skip repeated unavailable actions. The ordered rules reproduce them.
+    const logged = events.filter((e) => !(e.type === "rejected" && "row" in e));
+    if (!logged.length) return;
+    for (const event of logged) append(event);
+    if (logged.some((e) => e.type === "restart")) {
       save();
       run = start(app, session);
       save(true);
@@ -100,8 +103,9 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
     run.summary = summary(app.snapshot());
     if (
       run.summary.tick - checkpoint >= 100 ||
-      events.some((e) =>
+      logged.some((e) =>
         [
+          "directivesChanged",
           "purchase",
           "rejected",
           "waveCleared",

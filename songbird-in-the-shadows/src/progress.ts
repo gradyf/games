@@ -1,11 +1,19 @@
-import { milestones, isCard, type Meta, baseMaxSpeed, speedCap } from "./sim";
+import {
+  validDirectives,
+  totalWaves,
+  milestones,
+  isCard,
+  type Meta,
+  baseMaxSpeed,
+  speedCap,
+} from "./sim";
 
 export type ProgressStorage = Pick<Storage, "getItem" | "setItem"> & {
   writable?: () => boolean;
 };
 const key = "songbird:progress";
 const backup = key + ":backup";
-const version = 6;
+const version = 7;
 type Save = { revision: number; meta: Meta };
 
 function natural(value: unknown): value is number {
@@ -39,11 +47,17 @@ function decode(raw: string | null): Save | "newer" | undefined {
       data.meta.clears = milestones.consumables;
       data.version = 6;
     }
+    if (data.version === 6) {
+      data.meta.directives = [];
+      data.version = 7;
+    }
     const { revision, meta } = data;
     if (
       data.version === version &&
       natural(revision) &&
       natural(meta?.clears) &&
+      validDirectives(meta.directives, totalWaves) &&
+      (meta.clears >= milestones.directives || !meta.directives.length) &&
       natural(meta.essence) &&
       natural(meta.maxHealth) &&
       natural(meta.range) &&
