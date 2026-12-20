@@ -58,6 +58,7 @@ strong {
   vertical-align: middle;
 }
 main {
+  --shop-width: clamp(240px, 23vw, 330px);
   position: relative;
   min-height: 0;
   background: radial-gradient(
@@ -70,7 +71,7 @@ main {
 }
 #field {
   position: absolute;
-  inset: 0;
+  inset: 0 var(--shop-width) 0 0;
 }
 footer {
   border-top: 1px solid #233249;
@@ -147,13 +148,10 @@ h2 {
   border-left: 13px solid currentColor;
   border-right: 0;
 }
-#field {
-  right: clamp(240px, 23vw, 330px);
-}
 aside {
   position: absolute;
   inset: 0 0 0 auto;
-  width: clamp(240px, 23vw, 330px);
+  width: var(--shop-width);
   background: #0b1423;
   border-left: 1px solid #233249;
   padding: clamp(12px, 2vw, 28px);

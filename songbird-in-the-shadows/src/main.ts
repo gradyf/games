@@ -1,12 +1,5 @@
 import Phaser from "phaser";
-import {
-  driver,
-  observe,
-  totalWaves,
-  tickMs,
-  type Stat,
-  type Snapshot,
-} from "./app";
+import { driver, observe, totalWaves, type Stat, type Snapshot } from "./app";
 import { battlefield, preloadInk } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
 const app = driver(
@@ -31,9 +24,8 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
   button.onclick = () => app.buy(stat);
   get("aside").append(button);
   function format(value: number) {
-    if (stat === "attackSpeed")
-      return (1000 / (tickMs * value)).toFixed(2) + " /s";
-    if (stat === "regeneration") return value + " HP / 5s";
+    if (stat === "attackSpeed") return value.toFixed(2) + " /s";
+    if (stat === "regeneration") return value.toFixed(1) + " HP/s";
     return String(value);
   }
   return (state: Snapshot, catchingUp: boolean) => {

@@ -130,3 +130,25 @@ test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
   await expect(health).toContainText("3 Gold");
   await expect(page.locator("#health")).toHaveText("100 / 100");
 });
+
+test("a purchase cannot affect ticks due before the click", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  await page.evaluate(() => window.songbird.advance(100));
+  await page.clock.runFor(64);
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  const damage = page.getByRole("button", { name: /Damage/ });
+  await damage.evaluate((button) =>
+    setTimeout(() => (button as HTMLButtonElement).click(), 1),
+  );
+  await page.clock.fastForward(1500);
+  await page.clock.runFor(96);
+  const purchases = await page.evaluate(() =>
+    window.songbird.drainEvents().filter((e) => e.type === "purchase"),
+  );
+  expect(purchases).toMatchObject([{ tick: 131 }]);
+});

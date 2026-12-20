@@ -1,6 +1,6 @@
 import { create, tickMs, type Snapshot, type Stat } from "./sim";
 export type { Snapshot, Stat };
-export { range, totalWaves, tickMs } from "./sim";
+export { range, totalWaves } from "./sim";
 
 export function driver(seed: number, paused: boolean) {
   const game = create(seed);
@@ -69,7 +69,9 @@ export function driver(seed: number, paused: boolean) {
       return catchingUp ? speed : present("speed").speed;
     },
     buy(stat: Stat) {
-      if (!catchingUp) game.submit({ type: "buy", stat });
+      // Resolve ticks due before this click, including time spent hidden.
+      if (!catchingUp && !frame().catchingUp)
+        game.submit({ type: "buy", stat });
     },
     restart() {
       game.submit({ type: "restart" });

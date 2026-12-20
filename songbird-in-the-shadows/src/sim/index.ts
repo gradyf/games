@@ -4,7 +4,6 @@ export const tickMs = 50;
 export const totalWaves = 20;
 const groupSize = 8;
 const groupIntervalSeconds = 7;
-
 const waveSize = groupSize * 3;
 export const range = 185;
 type Enemy = {
@@ -34,13 +33,13 @@ function initial(seed: number) {
     spawned: 0,
     kills: 0,
     gold: 0,
-    regenTicks: 0,
+    healingProgress: 0,
     shop: {
       maxHealth: { value: 100, step: 10, price: 3 },
-      regeneration: { value: 0, step: 1, price: 3 },
+      regeneration: { value: 0, step: 0.2, price: 3 },
       damage: { value: 1, step: 1, price: 3 },
       range: { value: range, step: 10, price: 3 },
-      attackSpeed: { value: 10, step: -1, price: 3 },
+      attackSpeed: { value: 2, step: 0.25, price: 3 },
     },
     enemies: [] as Enemy[],
     cooldown: 0,
@@ -102,12 +101,11 @@ export function restore(save: Save) {
     for (const command of pending) apply(command);
     pending = [];
     const { maxHealth, regeneration } = state.shop;
-    if (regeneration.value && ++state.regenTicks >= 5000 / tickMs) {
-      state.health = Math.min(
-        maxHealth.value,
-        state.health + regeneration.value,
-      );
-      state.regenTicks = 0;
+    // Accumulate thousandths of a health point, keeping the remainder.
+    state.healingProgress += Math.round(regeneration.value * tickMs);
+    if (state.healingProgress >= 1000) {
+      state.health = Math.min(maxHealth.value, state.health + 1);
+      state.healingProgress -= 1000;
     }
     const enemies = state.enemies;
     const lastSpawnId = state.wave * waveSize;
@@ -143,9 +141,12 @@ export function restore(save: Save) {
       )
         target = enemy;
     }
-    if (state.cooldown > 0) state.cooldown--;
-    if (target && !state.cooldown) {
-      state.cooldown = Math.max(1, state.shop.attackSpeed.value);
+    // Carry fractional shot progress while firing, without banking idle time.
+    if (state.cooldown > 0)
+      state.cooldown -= state.shop.attackSpeed.value * tickMs;
+    if (!target && state.cooldown < 0) state.cooldown = 0;
+    if (target && state.cooldown <= 0) {
+      state.cooldown += 1000;
       events.push({ type: "shot", tick, id: target.id });
       target.hp -= state.shop.damage.value;
       if (target.hp <= 0) {
