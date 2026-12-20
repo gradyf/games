@@ -195,3 +195,39 @@ aside button:disabled {
 aside button:disabled b {
   color: #adbccd;
 }
+section {
+  overflow: auto;
+  padding: 12px;
+}
+#earned {
+  color: #79efdb;
+  font: 24px Georgia;
+}
+#upgrades {
+  display: grid;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+#upgrades button {
+  padding-inline: 20px;
+}
+#upgrades button:disabled {
+  color: #acb8c8;
+  cursor: default;
+}
+#export {
+  padding: 0 14px;
+  font-size: 13px;
+}
+[role="alert"] {
+  position: absolute;
+  top: 82px;
+  left: 5vw;
+  background: #411b1b;
+  color: white;
+}
+[role="alert"] span:not(:empty) {
+  display: block;
+  padding: 8px;
+}

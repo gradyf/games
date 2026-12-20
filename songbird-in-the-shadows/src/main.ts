@@ -1,3 +1,5 @@
+import { runHistory } from "./history";
+import { permanentStats, upgradePrice, upgradeStep } from "./app";
 import Phaser from "phaser";
 import { driver, observe, totalWaves, type Stat, type Snapshot } from "./app";
 import { battlefield, preloadInk } from "./game/field";
@@ -5,9 +7,20 @@ const testing = import.meta.env.MODE === "e2e";
 const app = driver(
   testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
   testing,
+  {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+  },
 );
 const get = (selector: string) =>
   document.querySelector<HTMLElement>(selector)!;
+const history = runHistory(
+  app,
+  () =>
+    (get("#log-warning").textContent =
+      "Run logs unavailable. Check browser storage."),
+);
+get("#export").onclick = () => history.download();
 const labels: Record<Stat, string> = {
   damage: "Damage",
   attackSpeed: "Attack speed",
@@ -34,6 +47,23 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
       catchingUp || state.phase !== "running" || state.gold < price;
     cost.textContent = price + " Gold";
     detail.textContent = format(value) + " → " + format(value + step);
+  };
+});
+const upgrades = permanentStats.map((stat) => {
+  const button = document.createElement("button");
+  button.onclick = () => app.upgrade(stat);
+  get("#upgrades").append(button);
+  return ({ meta }: Snapshot) => {
+    const price = upgradePrice(meta[stat]);
+    button.textContent =
+      "Permanent " +
+      labels[stat].toLowerCase() +
+      " +" +
+      upgradeStep +
+      " · " +
+      price +
+      " Essence";
+    button.disabled = meta.essence < price;
   };
 });
 const pause = get("#pause");
@@ -71,6 +101,12 @@ function create(this: Phaser.Scene) {
       get(".wave span").textContent = waveName;
       get(".wave strong").textContent = progress;
       get("section small").textContent = waveName + " " + progress;
+      get("#warning").textContent = app.saveWarning();
+      get("#essence").textContent = String(current.meta.essence);
+      if (current.phase !== "running") {
+        get("#earned").textContent = current.earned + " Essence earned";
+        for (const update of upgrades) update(current);
+      }
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
       const max = current.shop.maxHealth.value;

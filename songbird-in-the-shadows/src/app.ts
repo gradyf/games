@@ -1,20 +1,39 @@
+import { openProgress, type ProgressStorage } from "./progress";
+import type { PermanentStat } from "./sim";
+export { permanentStats, upgradePrice, upgradeStep } from "./sim";
 import { create, tickMs, type Snapshot, type Stat } from "./sim";
 export type { Snapshot, Stat };
 export { range, totalWaves } from "./sim";
 
-export function driver(seed: number, paused: boolean) {
-  const game = create(seed);
+export type Control = {
+  type: "pause" | "speed" | "catch-up";
+  tick: number;
+  sequence: number;
+  paused: boolean;
+  speed: number;
+  catchingUp: boolean;
+};
+export function driver(
+  seed: number,
+  paused: boolean,
+  storage: ProgressStorage,
+) {
+  const progress = openProgress(storage);
+  const game = create(seed, progress.meta);
   let previous = game.snapshot();
   let current = previous;
   let last: number | undefined;
   let elapsed = 0;
   let speed = 1;
   let catchingUp = false;
+  const controls = new Set<(control: Control) => void>();
   const listeners = new Set<
     (events: ReturnType<typeof game.drainEvents>) => void
   >();
   function publish() {
+    const before = current.meta.essence;
     current = game.snapshot();
+    if (current.meta.essence !== before) progress.write(current.meta);
     const events = game.drainEvents();
     if (events.length)
       for (const listener of listeners) listener(structuredClone(events));
@@ -37,7 +56,16 @@ export function driver(seed: number, paused: boolean) {
     if (type === "pause") paused = !paused;
     if (type === "speed") speed = speed === 1 ? 2 : 1;
     if (type === "catch-up") catchingUp = !catchingUp;
-    return { sequence, type, paused, speed, catchingUp };
+    const control = {
+      sequence,
+      type,
+      paused,
+      speed,
+      catchingUp,
+      tick: current.tick,
+    };
+    for (const listen of controls) listen(control);
+    return control;
   }
   function frame() {
     sampleClock();
@@ -54,9 +82,13 @@ export function driver(seed: number, paused: boolean) {
     };
   }
   return {
+    presentation: () => ({ speed, paused, catchingUp }),
     frame,
     advance,
     snapshot: game.snapshot,
+    onControl(listener: (control: Control) => void) {
+      controls.add(listener);
+    },
     subscribe(listener: Parameters<typeof listeners.add>[0]) {
       listeners.add(listener);
     },
@@ -72,6 +104,11 @@ export function driver(seed: number, paused: boolean) {
       // Resolve ticks due before this click, including time spent hidden.
       if (!catchingUp && !frame().catchingUp)
         game.submit({ type: "buy", stat });
+    },
+    saveWarning: progress.warning,
+    upgrade(stat: PermanentStat) {
+      game.submit({ type: "upgrade", stat });
+      publish();
     },
     restart() {
       game.submit({ type: "restart" });
