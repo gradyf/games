@@ -1,4 +1,5 @@
-// Effects change how the Tower fights; Boosts raise a Shop stat by more than a purchase.
+// Effects change how the Tower fights; Abilities act on a cooldown, when clicked
+// or on their own; Boosts raise a Shop stat by more than a purchase.
 export const cards = {
   piercing: {
     kind: "effect",
@@ -21,6 +22,31 @@ export const cards = {
     price: 15,
     every: 4,
     multiplier: 3,
+  },
+  bomb: {
+    kind: "ability",
+    name: "Bomb",
+    text: "3 damage to every Enemy near the Tower. 20 s cooldown.",
+    price: 15,
+    cooldown: 20,
+    radius: 120,
+    damage: 3,
+  },
+  freeze: {
+    kind: "ability",
+    name: "Freeze",
+    text: "Every Enemy stops for 4 s. 25 s cooldown.",
+    price: 15,
+    cooldown: 25,
+    seconds: 4,
+  },
+  heal: {
+    kind: "ability",
+    name: "Heal",
+    text: "Restore 25 health. 30 s cooldown.",
+    price: 15,
+    cooldown: 30,
+    amount: 25,
   },
   damageBoost: {
     kind: "boost",
