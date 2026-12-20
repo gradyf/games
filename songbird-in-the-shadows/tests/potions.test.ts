@@ -12,12 +12,11 @@ test("each Potion in a Run costs more than the last and is held once bought", ()
   game.submit({ type: "buyPotion" });
   game.advance(1);
   expect(game.snapshot().potions).toEqual({ held: 2, price: 15 });
-  expect(game.snapshot().gold - countKills(game.drainEvents())).toBe(gold - 15);
+  expect(game.drainEvents().slice(0, 2)).toMatchObject([
+    { type: "purchase", price: 5, balance: gold - 5 },
+    { type: "purchase", price: 10, balance: gold - 15 },
+  ]);
 });
-
-function countKills(events: { type: string }[]) {
-  return events.filter((e) => e.type === "kill").length;
-}
 
 // Seed 5 with every Enemy removed, so only the Potion changes health.
 function wounded(health: number, held: number) {
@@ -37,7 +36,7 @@ test("using a Potion heals the Tower 30 health, up to its max health", () => {
   game.advance(1);
   expect(game.snapshot()).toMatchObject({ health: 80, potions: { held: 1 } });
   expect(game.drainEvents()).toEqual([
-    expect.objectContaining({ type: "potion", tick: 181, health: 80 }),
+    expect.objectContaining({ type: "potionUsed", tick: 181 }),
     { type: "heal", tick: 181, health: 80 },
   ]);
   game.submit({ type: "usePotion" });
