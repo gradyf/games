@@ -104,6 +104,8 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
     expected.snapshot(),
   );
   await page.reload();
+  // The hook appears only after saved progress loads.
+  await page.waitForFunction(() => !!window.songbird);
   await page.clock.runFor(64);
   expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
 });
