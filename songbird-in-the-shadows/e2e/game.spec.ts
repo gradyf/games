@@ -183,6 +183,11 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
   await expect(page.locator("#earned")).toHaveText("30 Essence earned");
   await page.reload();
   await page.waitForFunction(() => !!window.songbird);
+  await page.evaluate(() => {
+    localStorage.removeItem("songbird:progress");
+    window.songbird.advance(500);
+  });
+  await expect(page.locator("#warning")).toContainText("Reload");
   const download = page.waitForEvent("download");
   await page.getByText("Export Run logs").click();
   const { readFile } = await import("node:fs/promises");
@@ -190,6 +195,10 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
     await readFile(await (await download).path(), "utf8"),
   );
   expect(runs).toHaveLength(3);
+  expect(runs[2].waves[0]).toMatchObject({
+    saved: false,
+    saveWarning: expect.stringContaining("Reload"),
+  });
   expect(runs[0]).toMatchObject({
     seed: 5,
     summary: { phase: "lost", earned: 19 },
@@ -202,8 +211,25 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
     wave: 20,
     health: 7,
     reward: 11,
+    saved: true,
   });
   expect(runs[1].events).toContainEqual(
     expect.objectContaining({ type: "won" }),
   );
+});
+
+test("only one open tab can bank rewards", async ({ page, context }) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const second = await context.newPage();
+  await second.goto(url(4174));
+  await second.waitForFunction(() => !!window.songbird);
+  await expect(second.locator("#warning")).toContainText("another tab");
+  await Promise.all([
+    page.evaluate(() => window.songbird.advance(500)),
+    second.evaluate(() => window.songbird.advance(20000)),
+  ]);
+  await second.close();
+  await page.reload();
+  await expect(page.locator("#essence")).toHaveText("1");
 });

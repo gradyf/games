@@ -1,6 +1,8 @@
 import type { Meta } from "./sim";
 
-export type ProgressStorage = Pick<Storage, "getItem" | "setItem">;
+export type ProgressStorage = Pick<Storage, "getItem" | "setItem"> & {
+  writable?: () => boolean;
+};
 const key = "songbird:progress";
 const backup = key + ":backup";
 const version = 2;
@@ -64,7 +66,13 @@ export function openProgress(storage: ProgressStorage) {
     block("Storage unavailable. Progress cannot be saved.");
   }
 
+  function checkAccess() {
+    if (!blocked && storage.writable?.() === false)
+      block("Saving locked by another tab. Close it and Reload to save here.");
+  }
+  checkAccess();
   function write(meta: Meta) {
+    checkAccess();
     if (blocked) return;
     try {
       // Compare the entire envelope, including its revision, before replacing it.

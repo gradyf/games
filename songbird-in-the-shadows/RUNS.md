@@ -38,8 +38,9 @@ replacement. A damaged primary falls back to this copy. Newer versions and
 unrecoverable data disable writes. A storage warning means changes may only
 exist in memory. Preserve both keys before troubleshooting or clearing data.
 A changed primary blocks stale writes until reload. Use one tab for play.
-The revision check and write are separate localStorage operations, so
-simultaneous writes cannot be guaranteed atomic.
+With Web Locks, the first tab holds the write lock until page hide. Other
+tabs can play but must reload after it closes to save. Browsers without Web
+Locks rely on revision checks alone and can race on simultaneous writes.
 
 ## Collecting logs
 
@@ -79,6 +80,9 @@ A random `session` groups Runs from one page load. It changes on refresh.
 - Purchases record price, remaining balance and stamped command. A buy
   spends Gold and an upgrade spends Essence. Rejections and restarts keep
   their commands. Boundary is the submission tick and sequence orders inputs.
+  Wave clears and permanent purchases include `saved` and, on failure,
+  `saveWarning`. This describes the write at that point. A later successful
+  write can bank earlier changes from the same session.
   Between-Run actions belong to the finished Run. Pause, speed, catch-up
   and visibility events describe use of the page.
 

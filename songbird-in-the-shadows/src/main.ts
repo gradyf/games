@@ -1,3 +1,5 @@
+import { browserHistory } from "./historyStore";
+import { browserProgress } from "./browserProgress";
 import { runHistory } from "./history";
 import { permanentStats, upgradePrice, upgradeStep } from "./app";
 import Phaser from "phaser";
@@ -7,15 +9,13 @@ const testing = import.meta.env.MODE === "e2e";
 const app = driver(
   testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
   testing,
-  {
-    getItem: (key) => localStorage.getItem(key),
-    setItem: (key, value) => localStorage.setItem(key, value),
-  },
+  await browserProgress(),
 );
 const get = (selector: string) =>
   document.querySelector<HTMLElement>(selector)!;
 const history = runHistory(
   app,
+  browserHistory(),
   () =>
     (get("#log-warning").textContent =
       "Run logs unavailable. Check browser storage."),
