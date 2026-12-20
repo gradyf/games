@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Songbird in the Shadows</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <svg
+        viewBox="0 0 60 50"
+        width="54"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          d="M1 5L25 16 33 30 16 21ZM8 20L24 27 29 35 18 31ZM56 1L36 17 34 29 44 19ZM56 20L47 22 38 34 19 47 29 36 36 31 41 21 47 17Z"
+        />
+      </svg>
+      <h1>Songbird <i>in the</i> Shadows</h1>
+      <div class="wave">Wave <strong>01</strong></div>
+    </header>
+    <main>
+      <div id="field"></div>
+      <section hidden aria-live="polite">
+        <small>Wave 01</small>
+        <h2></h2>
+        <button id="restart">Start new Run</button>
+      </section>
+    </main>
+    <footer>
+      <div class="status">
+        <label for="hp">Tower health</label><b id="health">100 / 100</b
+        ><progress id="hp" value="100" max="100"></progress>
+      </div>
+      <div class="count">Enemies slain <strong id="kills">0</strong></div>
+      <div class="controls">
+        <small hidden id="catchup">Catching up…</small
+        ><button id="speed" aria-label="Change speed">1×</button
+        ><button id="pause" aria-label="Pause"></button>
+      </div>
+    </footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

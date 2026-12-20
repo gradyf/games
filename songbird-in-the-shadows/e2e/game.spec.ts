@@ -1,0 +1,82 @@
+import { create } from "../src/sim";
+import { expect, test } from "@playwright/test";
+const url = (port: number) =>
+  `http://127.0.0.1:${port}/games/songbird-in-the-shadows/`;
+test("production renders WebGL and exposes no controls for tests", async ({
+  page,
+}) => {
+  await page.goto(url(4173));
+  await expect(page.locator("canvas")).toBeVisible();
+  expect(
+    await page
+      .locator("canvas")
+      .evaluate((canvas: HTMLCanvasElement) =>
+        Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl")),
+      ),
+  ).toBe(true);
+  expect(await page.evaluate(() => "songbird" in window)).toBe(false);
+  await expect(page.locator("#health")).toHaveText("100 / 100");
+  await expect(page.locator("#kills")).not.toHaveText("0", { timeout: 12000 });
+});
+test("paused Wave matches headless combat and shows both outcomes", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird, undefined, {
+    timeout: 5000,
+  });
+  expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
+  const game = create(6);
+  for (const ticks of [97, 999]) {
+    for (let i = 0; i < ticks; i++) game.advance(1);
+    const actual = await page.evaluate((t) => {
+      window.songbird.advance(t);
+      return [window.songbird.snapshot(), window.songbird.drainEvents()];
+    }, ticks);
+    expect(actual).toEqual([game.snapshot(), game.drainEvents()]);
+    await expect(page.locator("#health")).toHaveText(
+      game.snapshot().health + " / 100",
+    );
+  }
+  await expect(page.getByText("Tower fallen")).toBeVisible();
+  await page.getByText("Start new Run").click();
+  await page.evaluate(() => window.songbird.advance(999));
+  await expect(page.getByText("Wave cleared")).toBeVisible();
+  await expect(page.locator("#health")).toHaveText("2 / 100");
+});
+
+test("speed respects initial unlocks and missed frames earn time only once", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  const speed = page.getByRole("button", { name: "Change speed" });
+  await speed.dispatchEvent("click");
+  await speed.dispatchEvent("click");
+  await expect(speed).toHaveText("1×", { timeout: 1000 });
+  await speed.dispatchEvent("click");
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  await page.clock.fastForward(3000);
+  await page.clock.runFor(80);
+  await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
+  await page.clock.runFor(96);
+  const expected = create(6);
+  // At 2×, 3080 ms earns 123 ticks and leaves 10 ms toward the next.
+  expected.advance(123);
+  expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
+    expected.snapshot(),
+  );
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  await page.clock.fastForward(2000);
+  await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
+  await page.clock.runFor(96);
+  expected.advance(80);
+  expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
+    expected.snapshot(),
+  );
+  await page.reload();
+  await page.clock.runFor(64);
+  expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
+});
