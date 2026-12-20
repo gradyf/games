@@ -1,3 +1,5 @@
+import { testSeed } from "../src/app";
+import { bossPlan, purchaseInterval } from "../tests/bossPlan";
 import { create, type CardId } from "../src/sim";
 import { expect, test } from "@playwright/test";
 const url = (port: number) =>
@@ -43,7 +45,7 @@ test("paused Run matches headless combat and shows both outcomes", async ({
     timeout: 5000,
   });
   expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
-  const game = create(6);
+  const game = create(testSeed);
   const counter = page.locator(".wave");
   await expect(counter).toHaveText("Wave 1 / 20");
   for (const [ticks, label] of [
@@ -89,7 +91,7 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
   await page.clock.runFor(80);
   await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
   await page.clock.runFor(96);
-  const expected = create(6);
+  const expected = create(testSeed);
   // At 2×, 3080 ms earns 123 ticks and leaves 10 ms toward the next.
   expected.advance(123);
   expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
@@ -204,7 +206,7 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
     saveWarning: expect.stringContaining("Reload"),
   });
   expect(runs[0]).toMatchObject({
-    seed: 6,
+    seed: testSeed,
     summary: { phase: "lost", earned: 19 },
   });
   expect(runs[0].events[0]).toMatchObject({ type: "speed", speed: 2 });
@@ -279,10 +281,10 @@ test("Targeting Priority steers the Tower and resets with the next Run", async (
   await expect(targeting.getByRole("radio", { name: "Nearest" })).toBeChecked();
   await targeting.locator("label", { hasText: "Strongest" }).click();
   await expect(strongest).toBeChecked();
-  const expected = create(6);
+  const expected = create(testSeed);
   expected.submit({ type: "target", priority: "strongest" });
   expected.advance(400);
-  const nearest = create(6);
+  const nearest = create(testSeed);
   nearest.advance(400);
   const actual = await page.evaluate(() => {
     window.songbird.advance(400);
@@ -344,7 +346,7 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
   );
   await page.reload();
   await page.waitForFunction(() => !!window.songbird);
-  const expected = create(6, meta);
+  const expected = create(testSeed, meta);
   expected.advance(20000);
   const draft = page.getByRole("group", { name: "Draft" });
   const actual = await page.evaluate(() => {
@@ -394,7 +396,7 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
   await page.reload();
   await page.waitForFunction(() => !!window.songbird);
   await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
-  const expected = create(6, meta);
+  const expected = create(testSeed, meta);
   const draftTick = expected.advance(20000).ticks;
   await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
   // Owe twice the ticks needed to reach the Draft, as if the tab had been hidden.
@@ -447,7 +449,7 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
     new Date(await page.evaluate(() => Date.now() + 1000)),
   );
   const expected = create(
-    6,
+    testSeed,
     {
       highestTier: 2,
       essence: 19,
@@ -499,19 +501,12 @@ for (const speed of [1, 4]) {
     );
     await page.reload();
     await page.waitForFunction(() => !!window.songbird);
-    const game = create(6, meta);
+    const game = create(testSeed, meta);
     const shop = page.getByRole("complementary", { name: "Shop" });
-    for (const [stat, label] of [
-      ["damage", "Damage"],
-      ["attackSpeed", "Attack speed"],
-      ["range", "Range"],
-      ["damage", "Damage"],
-      ["attackSpeed", "Attack speed"],
-      ["damage", "Damage"],
-    ] as const) {
-      game.advance(600);
+    for (const [stat, label] of bossPlan) {
+      game.advance(purchaseInterval);
       game.submit({ type: "buy", stat });
-      await page.evaluate(() => window.songbird.advance(600));
+      await page.evaluate((n) => window.songbird.advance(n), purchaseInterval);
       await shop.getByRole("button", { name: new RegExp(label) }).click();
     }
     const start = game.snapshot().tick;
