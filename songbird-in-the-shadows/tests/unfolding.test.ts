@@ -81,7 +81,7 @@ test("a loss, spending Essence and a win reveal each system exactly once", () =>
     game.advance(20000);
   }
   expect(game.snapshot().phase).toBe("won");
-  expect(reveals(game)).toEqual(["directives", "tiers"]);
+  expect(reveals(game)).toEqual(["directives", "tiers", "adaptation"]);
   game.submit({ type: "restart", tier: 2 });
   expect(game.snapshot().tier).toBe(2);
 });

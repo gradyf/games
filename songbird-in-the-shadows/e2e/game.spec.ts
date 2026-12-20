@@ -783,6 +783,64 @@ test("a first defeat reveals Cards and keeps their effects available on reload",
   );
 });
 
+test("after a first win, Enemies adapt to a Damage build and show their Traits", async ({
+  page,
+}) => {
+  const meta = { ...returning, highestTier: 2 };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.getByLabel("Run Tier").fill("1");
+  await page.getByRole("button", { name: "Start new Run" }).click();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(testSeed, meta, 1);
+  const traits = page.getByRole("group", { name: "Enemy Traits" });
+  const damage = page
+    .getByRole("complementary", { name: "Shop" })
+    .getByRole("button", { name: /Damage/ });
+  await expect(traits).toBeHidden();
+  while (expected.snapshot().wave < 5) {
+    if (await damage.isEnabled()) {
+      await damage.click();
+      expected.submit({ type: "buy", stat: "damage" });
+    }
+    // Large steps keep browser round trips few on slower CI runners.
+    expected.advance(100);
+    await page.evaluate(() => window.songbird.advance(100));
+  }
+  expect(
+    await page.evaluate(() => [
+      window.songbird.snapshot(),
+      window.songbird.drainEvents(),
+    ]),
+  ).toEqual([expected.snapshot(), expected.drainEvents()]);
+  await expect(traits).toBeVisible();
+  await expect(traits.getByRole("listitem")).toHaveText([
+    "Armoured 1 Shots deal 10% less per level.",
+  ]);
+  await expect(traits).toContainText(
+    "Wave 4: Enemies grew Armoured 1 against your Damage buys (100% of Gold spent).",
+  );
+  // Step until the next group of Enemies is on the field.
+  const enemies = await page.evaluate(() => {
+    for (let i = 0; i < 50; i++) {
+      const { enemies } = window.songbird.snapshot();
+      if (enemies.length) return enemies;
+      window.songbird.advance(10);
+    }
+    return [];
+  });
+  expect(enemies.length).toBeGreaterThan(0);
+  for (const enemy of enemies) expect(enemy.traits).toEqual({ armoured: 1 });
+});
+
 test("Directives reveal, save, reorder and explain their actions across reloads", async ({
   page,
 }) => {

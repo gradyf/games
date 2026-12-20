@@ -1,12 +1,28 @@
 import Phaser from "phaser";
-import { baseHp, range as initialRange, type Snapshot } from "../app";
+import {
+  baseHp,
+  heldTraits,
+  range as initialRange,
+  type Snapshot,
+  type TraitId,
+} from "../app";
 
 const gold = 0xffd48a,
   teal = 0x6edfcc,
   wounded = 0xffd9b0;
 const sprites = ["tower", "enemy", "bolt"] as const;
 
-// Champion and shield overlays wait for #21 and #23.
+// One mark colour per Trait, shared with the Traits panel.
+export const traitColours: Record<TraitId, string> = {
+  shielded: "#7fd3ff",
+  hardened: "#c9a0ff",
+  blastproof: "#ff9a5c",
+  armoured: "#d8dde6",
+  thickSkinned: "#8ee08a",
+  swift: "#fff07a",
+  savage: "#ff6f7d",
+};
+// Champion overlays wait for #23.
 export function preloadInk(scene: Phaser.Scene) {
   for (const key of sprites)
     scene.load.svg(key, `${import.meta.env.BASE_URL}assets/ink/${key}.svg`);
@@ -138,6 +154,17 @@ export function battlefield(scene: Phaser.Scene) {
             .lineStyle(e.boss ? 2 : 1, gold, 0.9)
             .strokeCircle(x, y, size * 0.55);
         }
+        // A ring of marks, one per Trait, larger as it grows.
+        const held = heldTraits(e.traits);
+        held.forEach(([trait, level], i) => {
+          const mark = point(
+            e.angle + 90 + (i * 360) / held.length,
+            size * 0.5,
+          );
+          effects
+            .fillStyle(Number.parseInt(traitColours[trait].slice(1), 16), 0.95)
+            .fillCircle(x + mark.x, y + mark.y, 1.5 + level);
+        });
         if (e.dart)
           effects
             .lineStyle(2, 0xe2acff, 0.65)

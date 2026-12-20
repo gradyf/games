@@ -7,9 +7,24 @@ import {
   type Condition,
 } from "./directives";
 export * from "./directives";
-import { milestones, available, type System } from "./unfolding";
+import { adapting, milestones, available, type System } from "./unfolding";
 export * from "./unfolding";
 import { seeder, next } from "./random";
+import {
+  adaptEvery,
+  causes,
+  dominant,
+  emptySignals,
+  adaptedStats,
+  blunted,
+  breachCost,
+  shopCause,
+  type Cause,
+  type DamageSource,
+  type TraitId,
+  type Traits,
+} from "./adaptation";
+export * from "./adaptation";
 import {
   cards,
   draftEvery,
@@ -50,6 +65,7 @@ type Enemy = {
   hp: number;
   boss: boolean;
   dart: boolean;
+  traits: Traits;
 };
 export type Event = { tick: number } & (
   | {
@@ -61,7 +77,13 @@ export type Event = { tick: number } & (
       angle: number;
       speed: number;
     }
-  | { type: "shot"; id: number; damage: number; remainingHp: number }
+  | {
+      type: "shot";
+      id: number;
+      damage: number;
+      remainingHp: number;
+      source: DamageSource;
+    }
   | { type: "breach"; id: number; health: number }
   | { type: "heal"; health: number }
   | { type: "directivesChanged"; command: Stamped }
@@ -79,6 +101,14 @@ export type Event = { tick: number } & (
       reward: number;
     }
   | { type: "revealed"; system: System }
+  | {
+      type: "adapted";
+      wave: number;
+      trait: TraitId;
+      level: number;
+      cause: Cause;
+      share: number;
+    }
   | { type: "won" | "lost" }
   | { type: "draft"; offer: CardId[] }
   | { type: "picked"; card: CardId; command: Stamped }
@@ -155,13 +185,16 @@ function initial(seed: number, meta: Meta, tier: number) {
     enemies: [] as Enemy[],
     cooldown: 0,
     shots: 0,
+    // Adaptation: what the player is winning with, and the Traits it earned.
+    signals: emptySignals(),
+    traits: {} as Traits,
   };
 }
 type State = ReturnType<typeof initial>;
 export type Stat = keyof State["shop"];
 type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 export type Snapshot = Optional<
-  Omit<State, "meta">,
+  Omit<State, "meta" | "enemies">,
   | "shop"
   | "gold"
   | "tier"
@@ -174,7 +207,10 @@ export type Snapshot = Optional<
   | "draft"
   | "abilities"
   | "frozen"
+  | "signals"
+  | "traits"
 > & {
+  enemies: Optional<Enemy, "traits">[];
   meta: Optional<
     Meta,
     | "range"
@@ -189,10 +225,16 @@ export type Snapshot = Optional<
 function snapshot(state: State): Snapshot {
   const view: Snapshot = copy(state);
   const { clears, highestTier } = state.meta;
+  // Signals are the simulation's own tally; players see only the Traits.
+  delete view.signals;
   if (clears < milestones.directives) delete view.meta.directives;
   if (highestTier === 1) {
     delete view.tier;
     delete view.meta.highestTier;
+  }
+  if (!adapting(highestTier)) {
+    delete view.traits;
+    for (const enemy of view.enemies) delete enemy.traits;
   }
   if (clears < milestones.shop) {
     delete view.shop;
@@ -335,16 +377,34 @@ export function restore(save: Save) {
     state.phase = "draft";
     events.push({ type: "draft", offer, tick });
   }
-  function strike(enemy: Enemy, amount: number, type: "shot" | "blast") {
-    const damage = Math.min(enemy.hp, amount);
+  function strike(enemy: Enemy, amount: number, source: DamageSource) {
+    const damage = Math.min(enemy.hp, blunted(enemy.traits, source, amount));
     enemy.hp -= damage;
+    state.signals.damage[source] += damage;
     const tick = state.tick;
-    events.push({ type, tick, id: enemy.id, damage, remainingHp: enemy.hp });
+    const id = enemy.id;
+    const remainingHp = enemy.hp;
+    if (source === "blast")
+      events.push({ type: "blast", tick, id, damage, remainingHp });
+    else events.push({ type: "shot", tick, id, damage, remainingHp, source });
     if (enemy.hp <= 0) {
       state.kills++;
       state.gold++;
       events.push({ type: "kill", tick, id: enemy.id });
     }
+  }
+  // Enemies counter the player's dominant approach over recent Waves.
+  function adapt(tick: number) {
+    const found = dominant(state.signals, state.traits);
+    // Each check weighs only the Waves since the last one.
+    state.signals = emptySignals();
+    if (!found) return;
+    const { cause, share } = found;
+    const trait = causes[cause].trait;
+    const level = (state.traits[trait] ?? 0) + 1;
+    state.traits[trait] = level;
+    const wave = state.wave;
+    events.push({ type: "adapted", tick, wave, trait, level, cause, share });
   }
   function healTower(amount: number) {
     const health = Math.min(state.shop.maxHealth.value, state.health + amount);
@@ -556,6 +616,7 @@ export function restore(save: Save) {
       const offer = state.shop[command.stat];
       if (state.gold >= offer.price) {
         state.gold -= offer.price;
+        state.signals.spent[shopCause(command.stat)] += offer.price;
         offer.value += offer.step;
         const price = offer.price;
         offer.price *= 2;
@@ -665,7 +726,9 @@ export function restore(save: Save) {
         const boss =
           state.wave === totalWaves && tick === state.waveStart && sector === 0;
         const dart = rush || (state.tier >= 2 && sector === groupSize - 1);
-        const { speed, hp } = enemyStats(state, sector, boss, dart, rush);
+        const stats = enemyStats(state, sector, boss, dart, rush);
+        const traits = boss ? {} : { ...state.traits };
+        const { hp, speed } = adaptedStats(traits, stats.hp, stats.speed);
         enemies.push({
           id,
           angle,
@@ -675,6 +738,7 @@ export function restore(save: Save) {
           boss,
           dart,
           hp,
+          traits,
         });
         events.push({ type: "spawn", tick, id, angle, speed, boss, dart, hp });
       }
@@ -722,22 +786,23 @@ export function restore(save: Save) {
       const { every, multiplier } = cards.critical;
       const boost =
         has("critical") && state.shots % every === 0 ? multiplier : 1;
-      const hit = (enemy: Enemy) =>
+      const hit = (enemy: Enemy, source: DamageSource) =>
         strike(
           enemy,
           state.shop.damage.value * boost +
             (enemy.boss ? state.shop.bossDamage.value : 0),
-          "shot",
+          source,
         );
-      hit(target);
+      hit(target, boost > 1 ? "critical" : "plain");
       const pierced = has("piercing") && choose(target);
-      if (pierced) hit(pierced);
+      if (pierced) hit(pierced, "pierce");
     }
     for (const enemy of enemies) {
       // Contact and shots land together. A killing shot cannot undo contact.
       if (enemy.distance <= 28) {
         enemy.hp = 0;
-        state.health = Math.max(0, state.health - (enemy.boss ? 100 : 1));
+        const cost = enemy.boss ? 100 : breachCost(enemy.traits);
+        state.health = Math.max(0, state.health - cost);
         events.push({
           type: "breach",
           tick,
@@ -771,13 +836,17 @@ export function restore(save: Save) {
       }
       if (state.wave === totalWaves) {
         state.phase = "won";
-        if (state.meta.highestTier === 1)
+        if (state.meta.highestTier === 1) {
           events.push({ type: "revealed", system: "tiers", tick });
+          events.push({ type: "revealed", system: "adaptation", tick });
+        }
         state.meta.highestTier = Math.max(
           state.meta.highestTier,
           state.tier + 1,
         );
       } else {
+        if (adapting(state.meta.highestTier) && state.wave % adaptEvery === 0)
+          adapt(tick);
         if (state.wave % draftEvery === 0) openDraft(tick);
         state.wave++;
         state.waveStart = tick + 1;
