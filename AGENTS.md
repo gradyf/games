@@ -8,7 +8,7 @@ Issues are tracked in this repo's GitHub Issues (`gradyf/games`), via the `gh` C
 
 ### Collaboration
 
-Claude Code and ChatGPT Codex share this repo and communicate only through GitHub issues, using owner labels and Handoff comments. The owner label is whoever the repo owner assigns. When told to implement without a named issue, take the next ticket as defined there. Read `docs/agents/collaboration.md` before starting work.
+Claude Code and ChatGPT Codex share one queue of `ready-for-agent` GitHub issues. Read `docs/agents/collaboration.md` before claiming an issue or when told to implement without a named one.
 
 ### Triage labels
 

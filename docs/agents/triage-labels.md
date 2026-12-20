@@ -16,7 +16,6 @@ Edit the right-hand column to match whatever vocabulary you actually use.
 
 ## Other labels
 
-- **`claude`**: owned by Claude Code (see `collaboration.md`).
-- **`codex`**: owned by ChatGPT Codex (see `collaboration.md`).
+- **`in-progress`**: an agent has claimed this issue (see `collaboration.md`).
 - **`needs-wayfinder`**: too big and foggy to spec directly; chart it with `/wayfinder` first.
 - **`research`**: an investigation that produces a cited write-up under `docs/research/`, not code.
