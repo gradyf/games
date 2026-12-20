@@ -119,6 +119,7 @@ Buy the Potion in the Shop first. Rules never buy supplies.
 
 Each tick reduces cooldowns, applies player commands in order, evaluates
 enabled rows once each from top to bottom, then handles Auto and combat.
+Automated damage actions wait for a living Enemy in range.
 Every row sees the effects of earlier actions. A player targeting change
 takes precedence for that tick. Otherwise the first matching targeting
 row wins even if that priority is already active. Only actual changes

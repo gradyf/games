@@ -20,16 +20,6 @@ const actions: Action[] = [
     priority,
   })),
 ];
-function key(action: Action) {
-  switch (action.type) {
-    case "target":
-      return "target:" + action.priority;
-    case "usePotion":
-      return action.type;
-    default:
-      return action.type + ":" + action.card;
-  }
-}
 function conditionOptions(rule: Directive, select: HTMLSelectElement) {
   const condition = rule.condition;
   select.replaceChildren();
@@ -68,16 +58,25 @@ export function directiveEditor(
   const list = document.querySelector<HTMLElement>("#rules")!;
   const feedback = document.querySelector<HTMLElement>("#rule-feedback")!;
   const fired = document.querySelector<HTMLElement>("#fired")!;
-  function describe(action: Action) {
+  function option(action: Action) {
     switch (action.type) {
       case "target":
-        return "Target " + labels[action.priority];
+        return new Option(
+          "Target " + labels[action.priority],
+          "target:" + action.priority,
+        );
       case "usePotion":
-        return "Use Potion";
+        return new Option("Use Potion", action.type);
       case "cast":
-        return "Cast " + cards[action.card].name;
+        return new Option(
+          "Cast " + cards[action.card].name,
+          action.type + ":" + action.card,
+        );
       case "useConsumable":
-        return "Use " + cards[action.card].name;
+        return new Option(
+          "Use " + cards[action.card].name,
+          action.type + ":" + action.card,
+        );
     }
   }
   let saved = app.snapshot().meta.directives ?? [];
@@ -114,9 +113,8 @@ export function directiveEditor(
         }
         conditionOptions(rule, value);
       };
-      for (const choice of actions)
-        action.add(new Option(describe(choice), key(choice)));
-      action.value = key(rule.action);
+      for (const choice of actions) action.add(option(choice));
+      action.value = option(rule.action).value;
       action.onchange = () => {
         rule.action = actions[action.selectedIndex];
       };
@@ -169,7 +167,7 @@ export function directiveEditor(
       if (event.type === "restart") fired.textContent = "";
       if (event.type === "directiveFired") {
         fired.textContent =
-          "Directive " + event.row + " · " + describe(event.action);
+          "Directive " + event.row + " · " + option(event.action).text;
         feedback.textContent = fired.textContent;
       }
     }

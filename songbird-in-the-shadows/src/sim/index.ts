@@ -441,20 +441,29 @@ export function restore(save: Save) {
         return (held(condition.card)?.cooldown ?? 0) > 0;
     }
   }
+  // A Wave can begin with an empty field before its first group spawns.
+  function hasTarget(action: Action) {
+    if (action.type !== "cast" && action.type !== "useConsumable") return true;
+    const card = cards[action.card];
+    if (!("damage" in card)) return true;
+    const radius = "radius" in card ? card.radius : Infinity;
+    return state.enemies.some(
+      (enemy) => enemy.hp > 0 && enemy.distance <= radius,
+    );
+  }
   function evaluateDirectives(targetChosen: boolean) {
     if (state.meta.clears < milestones.directives) return;
     for (const [index, rule] of state.meta.directives.entries()) {
       if (!rule.enabled || !matches(rule.condition)) continue;
       const { action } = rule;
       // The first matching priority owns targeting, even when already selected.
-      if (action.type === "target") {
-        if (targetChosen) continue;
-        targetChosen = true;
-        if (state.targeting === action.priority) continue;
-      }
+      const conflict =
+        action.type === "target" &&
+        (targetChosen || state.targeting === action.priority);
+      if (action.type === "target") targetChosen = true;
       const row = index + 1,
         tick = state.tick;
-      if (perform(action))
+      if (!conflict && hasTarget(action) && perform(action))
         events.push({
           type: "directiveFired",
           row,
