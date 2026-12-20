@@ -1,6 +1,6 @@
 import { browserHistory } from "./historyStore";
 import { browserProgress } from "./browserProgress";
-import { runHistory } from "./history";
+import { runHistory, downloadHistory } from "./history";
 import { permanentStats, upgradePrice, upgradeStep } from "./app";
 import Phaser from "phaser";
 import { openProgress } from "./progress";
@@ -8,8 +8,7 @@ import {
   startDriver,
   observe,
   totalWaves,
-  observe,
-  totalWaves,
+  targetingPriorities,
   type TargetingPriority,
   type Stat,
   type Snapshot,
@@ -28,9 +27,17 @@ function offerTiers(highest: number, selected: number) {
   tier.value = String(selected);
   get("#unlocked").textContent = " of " + highest + " unlocked";
 }
+const store = browserHistory();
+function historyWarning() {
+  get("#log-warning").textContent =
+    "Run logs unavailable. Check browser storage.";
+}
+get("#export").onclick = () => downloadHistory(store).catch(historyWarning);
 const highest = progressStore.meta?.highestTier ?? 1;
 if (highest > 1) {
   offerTiers(highest, highest);
+  get(".controls").inert = true;
+  get("#essence").textContent = String(progressStore.meta?.essence);
   get("section").hidden = false;
   get("h2").textContent = "Choose a Tier";
   get("#warning").textContent = progressStore.warning();
@@ -41,6 +48,7 @@ if (highest > 1) {
     };
   });
   get("section").hidden = true;
+  get(".controls").inert = false;
 }
 const app = startDriver(
   testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
@@ -48,13 +56,7 @@ const app = startDriver(
   progressStore,
   tier.valueAsNumber,
 );
-const history = runHistory(
-  app,
-  browserHistory(),
-  () =>
-    (get("#log-warning").textContent =
-      "Run logs unavailable. Check browser storage."),
-);
+const history = runHistory(app, store, historyWarning);
 get("#export").onclick = () => history.download();
 const labels: Record<Stat, string> = {
   damage: "Damage",

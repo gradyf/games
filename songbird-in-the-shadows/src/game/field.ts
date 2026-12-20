@@ -16,6 +16,11 @@ function point(degrees: number, r: number) {
   return { x: r * Math.cos(a), y: r * Math.sin(a) };
 }
 
+function appearance(enemy: Snapshot["enemies"][number]) {
+  if (enemy.boss) return { size: 60, tint: gold };
+  if (enemy.dart) return { size: 24, tint: 0xc78cff };
+  return { size: 32, tint: enemy.hp === enemy.maxHp ? 0xffffff : wounded };
+}
 export function battlefield(scene: Phaser.Scene) {
   const grid = scene.add.graphics();
   let range = initialRange;
@@ -81,9 +86,9 @@ export function battlefield(scene: Phaser.Scene) {
           moths.delete(id);
         }
       for (const e of state.enemies) {
+        const { size, tint } = appearance(e);
         let moth = moths.get(e.id);
         if (!moth) {
-          const size = e.boss ? 60 : e.dart ? 24 : 32;
           moth = scene.add.image(0, 0, "enemy").setDisplaySize(size, size);
           units.addAt(moth, 0);
           moths.set(e.id, moth);
@@ -97,15 +102,7 @@ export function battlefield(scene: Phaser.Scene) {
         moth
           .setPosition(x, y)
           .setRotation(((e.angle + 180) * Math.PI) / 180)
-          .setTint(
-            e.boss
-              ? gold
-              : e.dart
-                ? 0xc78cff
-                : e.hp === state.tier + 1
-                  ? 0xffffff
-                  : wounded,
-          );
+          .setTint(tint);
       }
       impact.clear();
       const age = beam ? state.tick - beam.tick + alpha : Infinity;

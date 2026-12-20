@@ -259,6 +259,9 @@ test("win, choose Tier 2 and return to Tier 1 after reloading", async ({
   ).toBe(true);
   await page.reload();
   await expect(tier).toHaveAttribute("max", "2");
+  const download = page.waitForEvent("download");
+  await page.getByText("Export Run logs").click();
+  await download;
   await tier.fill("1");
   await start.click();
   await expect(page.locator("#current-tier")).toHaveText("Tier 1");

@@ -13,6 +13,7 @@ type Enemy = {
   angle: number;
   distance: number;
   speed: number;
+  maxHp: number;
   hp: number;
   boss: boolean;
   dart: boolean;
@@ -225,6 +226,7 @@ export function restore(save: Save) {
           id,
           angle,
           distance: 258,
+          maxHp: hp,
           speed,
           boss,
           dart,
