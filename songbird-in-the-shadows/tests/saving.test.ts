@@ -46,6 +46,7 @@ test("migrate an Essence-only save and recover the last good copy after corrupti
     highestTier: 1,
     maxHealth: 0,
     range: 0,
+    collection: [],
   });
   storage.setItem(key, "{");
   const recovered = driver(1, true, storage);

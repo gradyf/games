@@ -1,4 +1,4 @@
-import { create } from "../src/sim";
+import { create, type CardId } from "../src/sim";
 import { expect, test } from "@playwright/test";
 const url = (port: number) =>
   `http://127.0.0.1:${port}/games/songbird-in-the-shadows/`;
@@ -300,4 +300,71 @@ test("Targeting Priority steers the Tower and resets with the next Run", async (
   await page.getByText("Start new Run").click();
   await expect(targeting.getByRole("radio", { name: "Nearest" })).toBeChecked();
   await expect(strongest).toBeEnabled();
+});
+
+test("buy a Card after a Run and keep it in the Collection across reloads", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.evaluate(() => window.songbird.advance(20000));
+  const shop = page.getByRole("group", { name: "Buy Cards" });
+  const piercing = shop.getByRole("button", { name: /Piercing shots/ });
+  await expect(piercing).toContainText("15 Essence");
+  await piercing.click();
+  await expect(piercing).toContainText("Owned");
+  await expect(piercing).toBeDisabled();
+  await expect(page.locator("#essence")).toHaveText("4");
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  expect(
+    await page.evaluate(() => window.songbird.snapshot().meta.collection),
+  ).toEqual(["piercing"]);
+});
+
+test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async ({
+  page,
+}) => {
+  const meta = {
+    highestTier: 1,
+    essence: 0,
+    maxHealth: 0,
+    range: 0,
+    collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
+  };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 4, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(5, meta);
+  expected.advance(20000);
+  const draft = page.getByRole("group", { name: "Draft" });
+  const actual = await page.evaluate(() => {
+    window.songbird.advance(20000);
+    return [window.songbird.snapshot(), window.songbird.drainEvents()];
+  });
+  expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+  await expect(page.getByText("Keep one Card")).toBeVisible();
+  await expect(draft.getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /Damage/ })).toBeDisabled();
+  await draft.getByRole("button", { name: /Sharpened bolts/ }).click();
+  await expect(page.getByText("Keep one Card")).toBeHidden();
+  await expect(page.locator("#run-cards")).toHaveText("Cards: Sharpened bolts");
+  expected.submit({ type: "pick", card: "damageBoost" });
+  expected.advance(300);
+  const after = await page.evaluate(() => {
+    window.songbird.advance(300);
+    return [window.songbird.snapshot(), window.songbird.drainEvents()];
+  });
+  expect(after).toEqual([expected.snapshot(), expected.drainEvents()]);
+  await expect(page.getByRole("button", { name: /Damage/ })).toContainText(
+    "4 → 5",
+  );
 });
