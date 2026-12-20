@@ -449,6 +449,42 @@ header h1 i {
 header .count strong {
   color: #94efdc;
 }
+/* Beside the Shop, clear of the Boss bar on the left. */
+#adaptation {
+  position: absolute;
+  right: calc(var(--shop-width) + 16px);
+  top: 16px;
+  z-index: 1;
+  max-width: min(300px, 30%);
+  background: #101926e8;
+  padding: 10px 14px;
+  color: #c0d0df;
+  border: 1px solid #b99657;
+  border-radius: 6px;
+  font: 13px system-ui;
+}
+#adaptation[hidden] {
+  display: none;
+}
+#adaptation ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#adaptation strong {
+  display: block;
+  font: bold 14px system-ui;
+}
+#adaptation li + li {
+  margin-top: 4px;
+}
+#adaptation p {
+  margin: 8px 0 0;
+  color: #ffe5b0;
+}
+#adaptation p:empty {
+  display: none;
+}
 #boss {
   position: absolute;
   left: 16px;

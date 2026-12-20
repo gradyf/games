@@ -4,6 +4,9 @@ import { runHistory, downloadHistory } from "./history";
 import {
   cards,
   cardIds,
+  causes,
+  traits,
+  type TraitId,
   available,
   milestones,
   type System,
@@ -28,7 +31,7 @@ import {
   type Stat,
   type Snapshot,
 } from "./app";
-import { battlefield, preloadInk } from "./game/field";
+import { battlefield, preloadInk, traitColours } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
 
 const get = (selector: string) =>
@@ -350,11 +353,35 @@ const explanations: Record<System, [string, string]> = {
     "Consumables",
     "Buy Consumable Cards between Runs. Draft one to get a single-use item.",
   ],
+  adaptation: [
+    "Adaptation",
+    "Every four Waves, Enemies grow Traits that counter how you have been winning. They reset when the Run ends.",
+  ],
   tiers: [
     "Tiers",
     "Choose a harder Tier for more Essence when starting a Run.",
   ],
 };
+// The Army's current Traits, newest notice below them.
+function showTraits(state: Snapshot) {
+  const panel = get("#adaptation");
+  const held = Object.entries(state.traits ?? {}) as [TraitId, number][];
+  panel.hidden = !held.length;
+  if (!held.length) get("#adaptation p").textContent = "";
+  const key = held.map((t) => t.join(" ")).join();
+  if (panel.dataset.traits === key) return;
+  panel.dataset.traits = key;
+  get("#adaptation ul").replaceChildren(
+    ...held.map(([trait, level]) => {
+      const item = document.createElement("li");
+      const name = document.createElement("strong");
+      name.textContent = traits[trait].name + " " + level;
+      name.style.color = traitColours[trait];
+      item.append(name, " " + traits[trait].text);
+      return item;
+    }),
+  );
+}
 const notices: System[] = [];
 let dismissal: number | undefined;
 function scheduleDismissal() {
@@ -406,6 +433,12 @@ function create(this: Phaser.Scene) {
       if (event.type === "revealed") {
         notices.push(event.system);
         if (get("#reveal").hidden) showNext();
+      } else if (event.type === "adapted") {
+        const { trait, level, cause, share, wave } = event;
+        const { label, of } = causes[cause];
+        get("#adaptation p").textContent =
+          `Wave ${wave}: Enemies grew ${traits[trait].name} ${level} ` +
+          `against your ${label} (${Math.round(share * 100)}% of ${of}).`;
       } else if (event.type === "shot") {
         const enemy = last.enemies.find((e) => e.id === event.id);
         if (enemy) field.shot(enemy, event.tick);
@@ -464,6 +497,7 @@ function create(this: Phaser.Scene) {
         get("#card-shop").hidden = !current.meta.collection;
       }
       showDraft(current);
+      showTraits(current);
       get("#run-cards").textContent = current.cards?.length
         ? "Cards: " + current.cards.map((id) => cards[id].name).join(", ")
         : "";

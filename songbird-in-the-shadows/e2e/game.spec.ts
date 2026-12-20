@@ -781,3 +781,53 @@ test("a first defeat reveals Cards and keeps their effects available on reload",
     "1 held",
   );
 });
+
+test("after a first win, Enemies adapt to a Damage build and show their Traits", async ({
+  page,
+}) => {
+  const meta = { ...returning, highestTier: 2 };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.getByLabel("Run Tier").fill("1");
+  await page.getByRole("button", { name: "Start new Run" }).click();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(testSeed, meta, 1);
+  const traits = page.getByRole("group", { name: "Enemy Traits" });
+  const damage = page
+    .getByRole("complementary", { name: "Shop" })
+    .getByRole("button", { name: /Damage/ });
+  await expect(traits).toBeHidden();
+  while (expected.snapshot().wave < 5) {
+    if (await damage.isEnabled()) {
+      await damage.click();
+      expected.submit({ type: "buy", stat: "damage" });
+    }
+    expected.advance(20);
+    await page.evaluate(() => window.songbird.advance(20));
+  }
+  expect(
+    await page.evaluate(() => [
+      window.songbird.snapshot(),
+      window.songbird.drainEvents(),
+    ]),
+  ).toEqual([expected.snapshot(), expected.drainEvents()]);
+  await expect(traits).toBeVisible();
+  await expect(traits.getByRole("listitem")).toHaveText([
+    "Armoured 1 Shots deal 10% less per level.",
+  ]);
+  await expect(traits).toContainText(
+    "Wave 4: Enemies grew Armoured 1 against your Damage buys (100% of Gold spent).",
+  );
+  await page.evaluate(() => window.songbird.advance(200));
+  const enemies = await page.evaluate(() => window.songbird.snapshot().enemies);
+  expect(enemies.length).toBeGreaterThan(0);
+  for (const enemy of enemies) expect(enemy.traits).toEqual({ armoured: 1 });
+});

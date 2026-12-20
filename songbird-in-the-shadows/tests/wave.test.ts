@@ -92,8 +92,22 @@ test("the same commands replay across batches and restore boundaries", () => {
   const events = resumed.drainEvents();
   expect(events).toEqual(direct.drainEvents());
   expect(events.slice(9, 12)).toEqual([
-    { type: "shot", tick: 37, id: 7, damage: 1, remainingHp: 1 },
-    { type: "shot", tick: 47, id: 7, damage: 1, remainingHp: 0 },
+    {
+      type: "shot",
+      tick: 37,
+      id: 7,
+      damage: 1,
+      remainingHp: 1,
+      source: "shot",
+    },
+    {
+      type: "shot",
+      tick: 47,
+      id: 7,
+      damage: 1,
+      remainingHp: 0,
+      source: "shot",
+    },
     { type: "kill", tick: 47, id: 7 },
   ]);
   expect(events[events.findIndex((e) => e.type === "restart") + 1]).toEqual({
@@ -147,7 +161,14 @@ test("equally near Enemies are targeted by lowest ID across tick batches", () =>
       enemies.filter((e) => e.distance === nearest).map((e) => e.id),
     ).toEqual([6, 7, 8]);
     expect(game.drainEvents().filter((e) => e.type === "shot")).toEqual([
-      { type: "shot", tick: 37, id: 6, damage: 1, remainingHp: 1 },
+      {
+        type: "shot",
+        tick: 37,
+        id: 6,
+        damage: 1,
+        remainingHp: 1,
+        source: "shot",
+      },
     ]);
   }
 });

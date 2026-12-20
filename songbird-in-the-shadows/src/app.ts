@@ -19,6 +19,7 @@ import {
   type CardId,
 } from "./sim";
 export { cards, cardIds, heals, type CardId } from "./sim";
+export { causes, traits, type TraitId } from "./sim";
 export type { TargetingPriority, Snapshot, Stat };
 export { targetingPriorities, range, totalWaves, tickMs, potion } from "./sim";
 

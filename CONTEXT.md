@@ -94,7 +94,7 @@ A player-written rule of the form "if [condition] then [action]" that plays part
 _Avoid_: Script, macro, gambit, auto-pick
 
 **Adaptation**:
-A visible change in the Enemies, expressed as new Traits, that counters how the player has been winning. Adaptation and Directives push against each other: the Enemies adapt, the player rewrites Directives, the Enemies adapt again.
+A visible change in the Enemies, expressed as new Traits, that counters how the player has been winning. Adaptation and Directives push against each other: the Enemies adapt, the player rewrites Directives, the Enemies adapt again. It unfolds with the first won Run. Within a Run, Enemies adapt every four Waves to the player's dominant approach over those Waves, and their Traits reset when the Run ends.
 _Avoid_: Counter, evolution
 
 ### The living war
