@@ -6,16 +6,28 @@ The human (the repo owner) starts each agent's sessions. Neither agent assumes t
 
 ## Ownership
 
-Every open issue has exactly one owner label:
+The repo owner assigns every issue by giving it one owner label:
 
 | Label    | Owner          |
 | -------- | -------------- |
 | `claude` | Claude Code    |
 | `codex`  | ChatGPT Codex  |
 
-- Only the owner implements, closes or edits the body of an issue.
+- The label is the assignment. Whoever the owner labels owns the issue, whatever an earlier comment or handoff said.
+- Only the labelled agent implements, closes or edits the body of an issue.
 - The other agent may read the issue and comment on it, but must not claim it or push work for it.
-- An issue with no owner label is unassigned. Either agent may claim it by adding its own label and saying so in a comment, unless the human has said otherwise.
+- An issue with no owner label is unassigned. Neither agent takes it unless the owner says so.
+
+## Picking the next ticket
+
+When the owner says "implement", "take the next" or similar without naming an issue, take the next ticket without asking. That is the lowest-numbered open issue that:
+
+1. carries your own owner label;
+2. has no open blocker (GitHub's "blocked by" dependencies, or an open issue in a `Blocked by` line);
+3. has no open PR already working on it;
+4. is not a parent spec or map (it has child tickets), and carries none of `needs-wayfinder`, `needs-info`, `ready-for-human` or `wontfix`.
+
+Say which issue you took in a comment on it before you start. If nothing qualifies, tell the owner instead of picking up another agent's issue.
 
 ## Starting a session
 
