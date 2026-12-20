@@ -1,10 +1,11 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore } from "../src/sim";
 
 test("each Potion in a Run costs more than the last and is held once bought", () => {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(400);
-  const gold = game.snapshot().gold;
+  const gold = game.snapshot().gold!;
   expect(gold).toBeGreaterThanOrEqual(15);
   expect(game.snapshot().potions).toEqual({ held: 0, price: 5 });
   game.drainEvents();
@@ -20,7 +21,7 @@ test("each Potion in a Run costs more than the last and is held once bought", ()
 
 // Seed 5 with every Enemy removed, so only the Potion changes health.
 function wounded(health: number, held: number) {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(180);
   const save = game.serialise();
   Object.assign(save.state, { health, enemies: [] });
@@ -53,12 +54,12 @@ test("a Potion is kept when none is held or the Tower is at full health", () => 
   const full = wounded(100, 1);
   full.submit({ type: "usePotion" });
   full.advance(1);
-  expect(full.snapshot().potions.held).toBe(1);
+  expect(full.snapshot().potions!.held).toBe(1);
   expect(full.drainEvents().map((e) => e.type)).toEqual(["rejected"]);
 });
 
 test("Potions cannot be bought without the Gold, and a new Run starts with none", () => {
-  const game = create(5);
+  const game = create(5, returning);
   game.advance(100);
   expect(game.snapshot().gold).toBeLessThan(5);
   game.drainEvents();

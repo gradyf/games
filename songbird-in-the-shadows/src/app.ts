@@ -1,6 +1,9 @@
 import { openProgress, type ProgressStorage } from "./progress";
 import type { PermanentStat } from "./sim";
 export {
+  available,
+  milestones,
+  type System,
   baseHp,
   essenceThroughWave,
   permanentStats,
@@ -54,8 +57,9 @@ export function startDriver(
   function publish() {
     const before = current.meta.essence;
     current = game.snapshot();
-    if (current.meta.essence !== before) progress.write(current.meta);
     const events = game.drainEvents();
+    if (current.meta.essence !== before)
+      progress.write(game.serialise().state.meta);
     if (events.length)
       for (const listener of listeners) listener(structuredClone(events));
   }
@@ -75,7 +79,8 @@ export function startDriver(
   function present(type: "pause" | "speed" | "catch-up") {
     const sequence = presentationSequence++;
     if (type === "pause") paused = !paused;
-    if (type === "speed") speed = speed < current.meta.maxSpeed ? speed + 1 : 1;
+    if (type === "speed")
+      speed = speed < (current.meta.maxSpeed ?? 1) ? speed + 1 : 1;
     if (type === "catch-up") catchingUp = !catchingUp;
     const control = {
       sequence,
@@ -123,7 +128,9 @@ export function startDriver(
     },
     faster() {
       sampleClock();
-      return catchingUp ? speed : present("speed").speed;
+      return catchingUp || !current.meta.maxSpeed
+        ? speed
+        : present("speed").speed;
     },
     cast(card: CardId) {
       play({ type: "cast", card });

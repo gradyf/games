@@ -2,6 +2,7 @@ import { test, expect } from "vitest";
 import { create, type Meta } from "../src/sim";
 
 const fresh: Meta = {
+  clears: 19,
   highestTier: 10,
   range: 0,
   maxHealth: 0,
@@ -25,8 +26,8 @@ test("surplus Gold buys extra damage only on Boss hits until the Run ends", () =
   const before = game.snapshot();
   game.submit({ type: "buy", stat: "bossDamage" });
   game.advance(1);
-  expect(game.snapshot().gold).toBe(before.gold - 60);
-  expect(game.snapshot().shop.bossDamage).toEqual({
+  expect(game.snapshot().gold).toBe(before.gold! - 60);
+  expect(game.snapshot().shop!.bossDamage).toEqual({
     value: 3,
     step: 3,
     price: 120,
@@ -41,7 +42,7 @@ test("surplus Gold buys extra damage only on Boss hits until the Run ends", () =
     shots.filter((e) => e.id !== boss.id).every((e) => e.damage === 1),
   ).toBe(true);
   game.submit({ type: "restart" });
-  expect(game.snapshot().shop.bossDamage.value).toBe(0);
+  expect(game.snapshot().shop!.bossDamage.value).toBe(0);
 });
 
 test("a Tier 6 win banks 35 Essence exactly once", () => {

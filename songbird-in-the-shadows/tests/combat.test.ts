@@ -1,3 +1,4 @@
+import { returning } from "./returning";
 import { bossPlan, purchaseInterval } from "./bossPlan";
 import { test, expect } from "vitest";
 import { create, restore, tickMs } from "../src/sim";
@@ -6,6 +7,7 @@ test("Tier 2 mixes tougher escorts into later Waves without changing the opening
   const g = create(
     1,
     {
+      clears: 19,
       highestTier: 2,
       essence: 0,
       collection: [],
@@ -27,7 +29,7 @@ test("Tier 2 mixes tougher escorts into later Waves without changing the opening
 });
 
 test("the Boss survives the opening volley even with attack speed and damage upgrades", () => {
-  const g = create(1);
+  const g = create(1, returning);
   for (const [stat] of bossPlan) {
     g.advance(purchaseInterval);
     g.submit({ type: "buy", stat });
@@ -52,7 +54,8 @@ test("a fresh Collection can reach and clear Tier 4 through Shop purchases", () 
   const game = create(1);
   for (let tier = 1; tier <= 4; tier++) {
     if (tier > 1) game.submit({ type: "restart", tier });
-    expect(game.snapshot()).toMatchObject({ tier, phase: "running" });
+    expect(game.snapshot().tier ?? 1).toBe(tier);
+    expect(game.snapshot().phase).toBe("running");
     const plan = [
       ...Array<"damage">(tier).fill("damage"),
       "attackSpeed",
@@ -73,7 +76,7 @@ test("a fresh Collection can reach and clear Tier 4 through Shop purchases", () 
     while (index < plan.length && game.advance(20).reason === "budget") {
       const { shop, gold } = game.snapshot();
       const stat = plan[index];
-      if (gold >= shop[stat].price) {
+      if (shop && gold !== undefined && gold >= shop[stat].price) {
         game.submit({ type: "buy", stat });
         index++;
       }

@@ -3,6 +3,7 @@ import { create, restore, type CardId, type Meta } from "../src/sim";
 import { driver } from "../src/app";
 
 const rich = (collection: CardId[] = []): Meta => ({
+  clears: 19,
   highestTier: 1,
   essence: 100,
   maxHealth: 0,
@@ -56,7 +57,7 @@ test("every fifth Wave opens a Draft of three Deck Cards, and the pick lasts the
   expect(game.advance(20000)).toMatchObject({ reason: "waiting" });
   const draft = game.snapshot();
   expect(draft).toMatchObject({ phase: "draft", wave: 6, cards: [] });
-  expect([...draft.draft].sort()).toEqual([...boosts].sort());
+  expect([...draft.draft!].sort()).toEqual([...boosts].sort());
   expect(game.drainEvents().at(-1)).toMatchObject({
     type: "draft",
     offer: draft.draft,
@@ -79,7 +80,7 @@ test("every fifth Wave opens a Draft of three Deck Cards, and the pick lasts the
   ]);
   game.advance(20000);
   expect(game.snapshot()).toMatchObject({ phase: "draft", wave: 11 });
-  expect(game.snapshot().shop.damage.value).toBeGreaterThanOrEqual(4);
+  expect(game.snapshot().shop!.damage.value).toBeGreaterThanOrEqual(4);
   game.submit({ type: "pick", card: "rangeBoost" });
   game.advance(20000);
   expect(game.snapshot()).toMatchObject({ phase: "draft", wave: 16 });
@@ -112,18 +113,18 @@ test("an Effect taken in a Run is not offered again in that Run, but Boosts are"
   game.advance(20000);
   game.submit({ type: "pick", card: "piercing" });
   game.advance(20000);
-  expect([...game.snapshot().draft].sort()).toEqual([
+  expect([...game.snapshot().draft!].sort()).toEqual([
     "damageBoost",
     "frostAura",
   ]);
   game.submit({ type: "pick", card: "damageBoost" });
   game.advance(20000);
-  expect([...game.snapshot().draft].sort()).toEqual([
+  expect([...game.snapshot().draft!].sort()).toEqual([
     "damageBoost",
     "frostAura",
   ]);
   game.submit({ type: "pick", card: "damageBoost" });
-  expect(game.snapshot().shop.damage.value).toBe(7);
+  expect(game.snapshot().shop!.damage.value).toBe(7);
 });
 
 // Play to the first Draft with only this Card in the Deck, pick it, and play on.

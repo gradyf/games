@@ -4,6 +4,9 @@ import { runHistory, downloadHistory } from "./history";
 import {
   cards,
   cardIds,
+  available,
+  milestones,
+  type System,
   essenceThroughWave,
   permanentStats,
   upgradePrice,
@@ -53,6 +56,7 @@ function historyWarning() {
 get("#export").onclick = () => downloadHistory(store).catch(historyWarning);
 const highest = progressStore.meta?.highestTier ?? 1;
 if (highest > 1) {
+  get("#bank").hidden = get("#export").hidden = false;
   offerTiers(highest, highest);
   get(".controls").inert = true;
   get("#essence").textContent = String(progressStore.meta?.essence);
@@ -118,6 +122,7 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
     return String(value);
   }
   return (state: Snapshot, catchingUp: boolean) => {
+    if (!state.shop || state.gold === undefined) return;
     const { value, price, step } = state.shop[stat];
     button.disabled =
       catchingUp || state.phase !== "running" || state.gold < price;
@@ -132,6 +137,7 @@ buyPotion.onclick = () => app.buyPotion();
 usePotion.onclick = () => app.usePotion();
 get("#buy-potion span").textContent = "+" + potion.heal + " health when used";
 function showPotions(state: Snapshot, catchingUp: boolean) {
+  if (!state.potions || !state.shop || state.gold === undefined) return;
   const { held, price } = state.potions;
   const busy = catchingUp || state.phase !== "running";
   get("#buy-potion b").textContent = price + " Gold";
@@ -170,7 +176,7 @@ const upgrades = permanentStats.map((stat) => {
   const name = document.createElement("span");
   const hint = document.createElement("small");
   hint.textContent = {
-    maxHealth: "Survive more breaches before your first Draft.",
+    maxHealth: "Survive more breaches in the opening Waves.",
     range: "Reach Enemies sooner and fire earlier.",
     maxSpeed: "Cycle speeds without changing combat.",
   }[stat];
@@ -178,6 +184,7 @@ const upgrades = permanentStats.map((stat) => {
   button.onclick = () => app.upgrade(stat);
   get("#upgrades").append(button);
   return ({ meta }: Snapshot) => {
+    if (meta.clears < milestones.upgrades) return;
     const price = upgradePrice(meta, stat);
     if (price === undefined) {
       name.textContent = `${meta.maxSpeed}× game speed unlocked`;
@@ -186,7 +193,7 @@ const upgrades = permanentStats.map((stat) => {
     }
     const title =
       stat === "maxSpeed"
-        ? `Unlock ${meta.maxSpeed + 1}× game speed`
+        ? `Unlock ${(meta.maxSpeed ?? 2) + 1}× game speed`
         : `Permanent ${labels[stat].toLowerCase()} +${upgradeStep}`;
     name.textContent = `${title} · ${price} Essence`;
     button.disabled = meta.essence < price;
@@ -213,7 +220,8 @@ const cardShop = cardIds.map((id) => {
   button.onclick = () => app.buyCard(id);
   get("#card-shop").append(button);
   return ({ meta }: Snapshot) => {
-    const owned = meta.collection.includes(id);
+    button.hidden = !available(meta.clears, id);
+    const owned = meta.collection?.includes(id);
     cost.textContent = owned ? "Owned" : cards[id].price + " Essence";
     button.disabled = owned || meta.essence < cards[id].price;
   };
@@ -221,6 +229,7 @@ const cardShop = cardIds.map((id) => {
 function showDraft(state: Snapshot) {
   const offer = get("#draft-offer");
   get("#draft").hidden = state.phase !== "draft";
+  if (!state.draft) return;
   const key = state.draft.join();
   if (offer.dataset.offer === key) return;
   offer.dataset.offer = key;
@@ -236,6 +245,7 @@ function showDraft(state: Snapshot) {
 const abilityRows = new Map<CardId, (state: Snapshot, busy: boolean) => void>();
 function showAbilities(state: Snapshot, catchingUp: boolean) {
   const panel = get("#abilities");
+  if (!state.abilities) return;
   panel.hidden = !state.abilities.length;
   const held = state.abilities.map((a) => a.card).join();
   if (panel.dataset.held !== held) {
@@ -259,7 +269,8 @@ function showAbilities(state: Snapshot, catchingUp: boolean) {
         auto.ariaLabel = label.title;
         row.append(button, label);
         abilityRows.set(card, (state, busy) => {
-          const ability = state.abilities.find((a) => a.card === card)!;
+          const ability = state.abilities?.find((a) => a.card === card);
+          if (!ability) return;
           const seconds = Math.ceil(ability.cooldown / (1000 / tickMs));
           status.textContent = ability.cooldown ? seconds + " s" : "Ready";
           button.disabled = busy || ability.cooldown > 0;
@@ -273,6 +284,61 @@ function showAbilities(state: Snapshot, catchingUp: boolean) {
   }
   const busy = catchingUp || state.phase !== "running";
   for (const update of abilityRows.values()) update(state, busy);
+}
+const explanations: Record<System, [string, string]> = {
+  shop: ["Shop", "Spend Gold from kills to strengthen the Tower for this Run."],
+  speed: [
+    "Game speed",
+    "Use the speed button beside Pause to switch between 1× and 2×.",
+  ],
+  targeting: [
+    "Targeting Priority",
+    "Choose which Enemy the Tower attacks first in the Shop.",
+  ],
+  potions: [
+    "Potions",
+    "Buy a Potion with Gold and use it when the Tower needs healing.",
+  ],
+  upgrades: [
+    "Permanent upgrades",
+    "Spend Essence between Runs to improve your Tower or unlock faster speeds.",
+  ],
+  cards: [
+    "Cards and Drafts",
+    "Buy Cards between Runs. Every five Waves, pick one from your Collection.",
+  ],
+  abilities: [
+    "Abilities",
+    "Buy Ability Cards between Runs. Draft one to cast it yourself or turn on Auto.",
+  ],
+  consumables: [
+    "Consumables",
+    "Buy Consumable Cards between Runs. Draft one to get a single-use item.",
+  ],
+  tiers: [
+    "Tiers",
+    "Choose a harder Tier for more Essence when starting a Run.",
+  ],
+};
+const notices: System[] = [];
+function showNext() {
+  const panel = get("#reveal");
+  const next = notices.shift();
+  panel.hidden = !next;
+  if (!next) return;
+  const [title, description] = explanations[next];
+  get("#reveal strong").textContent = title + " revealed";
+  get("#reveal span").textContent = description;
+  window.setTimeout(showNext, 6000);
+}
+function showSystems(state: Snapshot) {
+  get("aside").hidden = !state.shop;
+  get("#bank").hidden = get("#export").hidden = !state.shop;
+  get("#speed").hidden = !state.meta.maxSpeed;
+  targeting.hidden = !state.targeting;
+  get("#potions").hidden = !state.potions;
+  get("#current-tier").hidden = !state.tier;
+  get("#upgrades").hidden = state.meta.clears < milestones.upgrades;
 }
 const pause = get("#pause");
 pause.onclick = () => {
@@ -292,9 +358,13 @@ function create(this: Phaser.Scene) {
     pause.ariaLabel = "Resume";
   }
   let last = app.snapshot();
+  showSystems(last);
   app.subscribe((events) => {
     for (const event of events)
-      if (event.type === "shot") {
+      if (event.type === "revealed") {
+        notices.push(event.system);
+        if (get("#reveal").hidden) showNext();
+      } else if (event.type === "shot") {
         const enemy = last.enemies.find((e) => e.id === event.id);
         if (enemy) field.shot(enemy, event.tick);
       }
@@ -303,6 +373,7 @@ function create(this: Phaser.Scene) {
     const { previous, current, alpha, catchingUp } = app.frame();
     field.draw(previous, current, alpha);
     if (last !== current) {
+      if (last.meta.clears !== current.meta.clears) showSystems(current);
       get("#catchup").hidden = !catchingUp;
       for (const control of document.querySelectorAll(".controls button"))
         (control as HTMLButtonElement).disabled =
@@ -335,29 +406,36 @@ function create(this: Phaser.Scene) {
         meter.max = boss.maxHp;
         meter.value = boss.hp;
       }
-      get("section small").textContent = waveName + " " + progress;
+      get("section > small").textContent = waveName + " " + progress;
       get("#warning").textContent = app.saveWarning();
       get("#essence").textContent = String(current.meta.essence);
       const ended = current.phase === "won" || current.phase === "lost";
+      if (current.phase !== last.phase) {
+        const notice = get("#reveal");
+        if (ended) get("#earned").after(notice);
+        else get("main").append(notice);
+      }
       if (ended) {
         get("#earned").textContent = current.earned + " Essence earned";
         for (const update of upgrades) update(current);
         for (const update of cardShop) update(current);
-        get("#card-shop").hidden = false;
+        get("#card-shop").hidden = !current.meta.collection;
       }
       showDraft(current);
-      get("#run-cards").textContent = current.cards.length
+      get("#run-cards").textContent = current.cards?.length
         ? "Cards: " + current.cards.map((id) => cards[id].name).join(", ")
         : "";
-      get("#current-tier").textContent = "Tier " + current.tier;
+      get("#current-tier").textContent = current.tier
+        ? "Tier " + current.tier
+        : "";
       if (ended && last.phase !== current.phase)
-        offerTiers(current.meta.highestTier, current.tier);
-      get("#gold").textContent = String(current.gold);
+        offerTiers(current.meta.highestTier ?? 1, current.tier ?? 1);
+      get("#gold").textContent = String(current.gold ?? 0);
       for (const update of offers) update(current, catchingUp);
       showPotions(current, catchingUp);
       showTargeting(current, catchingUp);
       showAbilities(current, catchingUp);
-      const max = current.shop.maxHealth.value;
+      const max = current.shop?.maxHealth.value ?? 100;
       get("#health").textContent = current.health + " / " + max;
       document.querySelector<HTMLProgressElement>("#hp")!.max = max;
       document.querySelector<HTMLProgressElement>("#hp")!.value =

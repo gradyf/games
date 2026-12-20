@@ -55,6 +55,7 @@ function measure(tier: number, deck: CardId[]) {
     const game = create(
       seed,
       {
+        clears: 19,
         highestTier: tier,
         range: 1,
         maxHealth: 1,
@@ -87,14 +88,14 @@ function measure(tier: number, deck: CardId[]) {
         const { draft } = game.snapshot();
         game.submit({
           type: "pick",
-          card: priority.find((c) => draft.includes(c))!,
+          card: priority.find((c) => draft!.includes(c))!,
         });
         picks++;
         continue;
       }
       if (queue.length && changed) {
         const { gold, shop } = game.snapshot();
-        if (gold >= shop[queue[0]].price)
+        if (shop && gold !== undefined && gold >= shop[queue[0]].price)
           game.submit({ type: "buy", stat: queue.shift()! });
       }
     }
