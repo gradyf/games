@@ -252,7 +252,7 @@ test("win, choose Tier 2 and return to Tier 1 after reloading", async ({
   await finish();
   await expect(page.getByText("Run won")).toBeVisible();
   const tier = page.getByLabel("Run Tier");
-  await expect(page.locator("#card-shop")).toBeHidden();
+  await expect(page.locator("#card-shop")).toBeVisible();
   await tier.fill("2");
   await start.click();
   await expect(page.locator("#current-tier")).toHaveText("Tier 2");
