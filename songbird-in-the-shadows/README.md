@@ -8,7 +8,7 @@ Run `npm run typecheck`, `npm run lint`, and `npm test`. Install Chromium with
 `npx playwright install chromium` or set `CHROMIUM` to an installed executable.
 `npm run e2e` builds and tests production and paused test versions separately.
 Only the latter exposes `window.songbird` with snapshot(), advance(ticks)
-and drainEvents(). It starts at tick zero with seed 5.
+and drainEvents(). It starts at tick zero with seed 6 (a loss followed by a win without purchases).
 
 Select GitHub Actions as the Pages source. After checks pass on a push to
 main, the workflow publishes the production build at

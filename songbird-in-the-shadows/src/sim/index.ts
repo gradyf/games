@@ -115,6 +115,29 @@ function initial(seed: number, meta: Meta, tier: number) {
 }
 export type Snapshot = ReturnType<typeof initial>;
 export type Stat = keyof Snapshot["shop"];
+
+// Keep the opening intact. Higher Tiers scale every five Waves.
+function enemyStats(
+  { tier, wave, random }: Snapshot,
+  sector: number,
+  boss: boolean,
+  dart: boolean,
+) {
+  if (boss)
+    return tier === 1
+      ? { hp: 75, speed: 3.8 }
+      : { hp: 44 * (tier + 1), speed: 7 };
+  const block = Math.floor((wave - 1) / 5);
+  if (dart) return { hp: tier + 1, speed: 54 + 6 * block };
+  const speed = 24 + Math.floor(next(random) * 19);
+  if (tier === 1) {
+    // Trade three ordinary moths for fragile ones to make room for a heavy.
+    if (wave <= 15) return { hp: 2, speed };
+    return { hp: [1, 1, 1, 4, 2, 2, 2, 2][sector], speed: speed + 3.5 };
+  }
+  const extraHp = sector < groupSize / 2 ? [0, 1, 3, 7][block] : 0;
+  return { hp: tier + 1 + extraHp, speed: speed + 6 * block };
+}
 type Command =
   | { type: "upgrade"; stat: PermanentStat }
   | { type: "restart"; tier?: number }
@@ -380,12 +403,7 @@ export function restore(save: Save) {
         const boss =
           state.wave === totalWaves && tick === state.waveStart && sector === 0;
         const dart = state.tier >= 2 && sector === groupSize - 1;
-        const speed = boss
-          ? 8
-          : dart
-            ? 54
-            : 24 + Math.floor(next(state.random) * 19);
-        const hp = (boss ? 6 : 1) * (state.tier + 1);
+        const { speed, hp } = enemyStats(state, sector, boss, dart);
         enemies.push({
           id,
           angle,

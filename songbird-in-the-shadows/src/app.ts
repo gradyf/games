@@ -153,6 +153,8 @@ export function startDriver(
     },
   };
 }
+// No purchases: lose the first Run, win the next.
+export const testSeed = 6;
 export function observe(app: ReturnType<typeof driver>) {
   const events: ReturnType<ReturnType<typeof create>["drainEvents"]> = [];
   app.subscribe((batch) => events.push(...batch));
