@@ -3,22 +3,24 @@
 }
 body {
   margin: 0;
-  background: #080f1b;
-  color: #fff4d8;
   font: 16px system-ui;
   height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  background: #081321;
+  color: #f6eddc;
 }
 header,
 footer {
   display: flex;
   align-items: center;
-  padding: 0 5vw;
+  padding: 0 3vw;
   gap: 16px;
-  background: #0b1423;
-  min-height: 82px;
-  border-bottom: 1px solid #233249;
+  border-bottom: 1px solid #405361;
+
+  background: linear-gradient(115deg, #101f30, #0b1827 65%, #122638);
+
+  min-height: 76px;
 }
 svg,
 small,
@@ -58,25 +60,23 @@ strong {
   vertical-align: middle;
 }
 main {
-  --shop-width: clamp(240px, 23vw, 330px);
   position: relative;
   min-height: 0;
-  background: radial-gradient(
-    ellipse closest-side,
-    #123346,
-    #0a1829 76%,
-    #080f1b
-  );
   overflow: hidden;
+  --shop-width: clamp(282px, 24vw, 352px);
+  background: #071625;
 }
 #field {
   position: absolute;
   inset: 0 var(--shop-width) 0 0;
+  background:
+    radial-gradient(ellipse closest-side, #07142188, transparent 92%),
+    url("./game/night.svg") left 20% / cover;
 }
 footer {
-  border-top: 1px solid #233249;
   gap: 5vw;
-  min-height: 94px;
+
+  border-top: 1px solid #415365;
 }
 .status {
   display: grid;
@@ -121,17 +121,25 @@ section {
   position: absolute;
   inset: 0;
   text-align: center;
-  background: #060c19dc;
   align-content: center;
+  overflow: auto;
+  background:
+    linear-gradient(#071426e8, #08111df7),
+    url("./game/night.svg") center/cover;
+  padding: 20px 3vw 32px;
+  scrollbar-color: #45667a #101b29;
 }
 h2 {
-  font-size: clamp(32px, 6vw, 72px);
-  margin: 14px 0 30px;
+  font-size: clamp(32px, 4vw, 56px);
+  margin: 8px 0;
+  color: #ffe5b4;
 }
 #restart {
   padding: 0 28px;
-  background: #ffda98;
   color: #0a1829;
+  border-color: #e8b86c;
+  background: linear-gradient(#ffe3ad, #e7b970);
+  box-shadow: 0 3px 18px #ecaf531c;
 }
 #pause::before {
   content: "";
@@ -152,17 +160,20 @@ aside {
   position: absolute;
   inset: 0 0 0 auto;
   width: var(--shop-width);
-  background: #0b1423;
-  border-left: 1px solid #233249;
-  padding: clamp(12px, 2vw, 28px);
   overflow: auto;
+  border-left: 1px solid #53606a;
+  background: linear-gradient(155deg, #172c40, #0a1523 78%);
+  padding: clamp(14px, 1.5vw, 22px);
+  scrollbar-color: #426071 #101b29;
 }
 .balance {
   display: flex;
   justify-content: space-between;
   align-items: center;
   font: 24px Georgia;
-  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #415869;
+  margin-bottom: 12px;
 }
 .balance span {
   color: #ffd690;
@@ -219,9 +230,10 @@ aside button:disabled b {
   background: #162439;
   color: #ffe2ae;
   font: bold 12px system-ui;
-  letter-spacing: 0.04em;
   text-transform: none;
   cursor: pointer;
+  font-size: 12px;
+  letter-spacing: 0;
 }
 #targeting input {
   position: absolute;
@@ -241,22 +253,26 @@ aside button:disabled b {
   cursor: default;
   opacity: 0.6;
 }
-section {
-  overflow: auto;
-  padding: 12px;
-}
 #earned {
   color: #79efdb;
   font: 24px Georgia;
+  margin: 8px 0 18px;
+  font-size: 21px;
 }
 #upgrades {
   display: grid;
-  gap: 8px;
   justify-content: center;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(3, minmax(0, 310px));
+  gap: 12px;
+  margin: 10px auto;
 }
 #upgrades button {
-  padding-inline: 20px;
+  height: auto;
+  text-align: left;
+  padding: 14px;
+  border-color: #b69b64;
+  color: #ffdfa6;
+  font-size: 14px;
 }
 #upgrades button:disabled {
   color: #acb8c8;
@@ -264,7 +280,10 @@ section {
 }
 #export {
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 12px;
+  background: transparent;
+  height: 34px;
+  color: #c3d4db;
 }
 [role="alert"] {
   position: absolute;
@@ -279,8 +298,8 @@ section {
 }
 #tiers {
   color: #bcd0e3;
-  margin: 16px auto;
   font-size: 14px;
+  margin: 0;
 }
 #tiers input {
   width: 5em;
@@ -293,11 +312,11 @@ section {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 240px));
   gap: 10px;
   justify-content: center;
   margin: 0 auto 20px;
-  max-width: 1000px;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  max-width: 960px;
 }
 .cards h3 {
   grid-column: 1 / -1;
@@ -314,7 +333,9 @@ section {
   height: auto;
   padding: 12px;
   text-align: left;
-  border-color: #cfad74;
+  background: linear-gradient(140deg, #22384b, #102132);
+  border-color: #578382;
+  align-content: start;
 }
 .cards em {
   font: italic 12px system-ui;
@@ -375,4 +396,221 @@ section {
   color: #c0d0df;
   font: 12px system-ui;
   cursor: pointer;
+}
+
+/* The moonlit field and its brass instrument panel. */
+header > svg {
+  filter: drop-shadow(0 0 12px #e7a85944);
+}
+header h1 {
+  font-size: clamp(22px, 2.4vw, 36px);
+}
+header h1 i {
+  color: #e4c392;
+}
+.journey {
+  margin-left: auto;
+  min-width: clamp(174px, 18vw, 270px);
+}
+.wave {
+  justify-content: space-between;
+}
+.wave strong {
+  font-size: 22px;
+}
+#track {
+  display: flex;
+  gap: 3px;
+  margin-top: 7px;
+}
+#track i {
+  height: 4px;
+  flex: 1;
+  background: #395264;
+  border-radius: 4px;
+}
+#track i:nth-child(5n) {
+  margin-right: 4px;
+}
+#track .cleared {
+  background: #64d6c3;
+}
+#track .active {
+  background: #ffdb96;
+  box-shadow: 0 0 7px #efc479;
+}
+#current-tier:not(:empty) {
+  padding: 7px 10px;
+  border: 1px solid #a68d5d;
+  color: #ffdc9b;
+  border-radius: 4px;
+}
+header .count strong {
+  color: #94efdc;
+}
+#boss {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  min-width: 140px;
+  background: #101926e8;
+  padding: 10px 14px;
+  color: #ffe5b0;
+  border: 1px solid #b99657;
+  border-radius: 6px;
+  font: 16px Georgia;
+}
+#boss progress {
+  display: block;
+  margin-top: 6px;
+}
+#boss progress::-webkit-progress-value {
+  background: #ffb86b;
+}
+.balance strong {
+  font-size: 23px;
+}
+#offers button {
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 2px;
+  padding: 9px 12px;
+  font-size: 14px;
+  background: linear-gradient(110deg, #21404c, #142939);
+  border-color: #779f9b;
+  border-radius: 6px;
+}
+#offers button svg {
+  width: 25px;
+  grid-row: 1/3;
+  stroke: currentColor;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.65;
+  color: #81e1ce;
+}
+#offers button:nth-child(2) svg {
+  color: #ffc981;
+}
+#offers button:disabled {
+  background: #0d1d2dd6;
+  border-color: #30465a;
+}
+#offers button:disabled svg {
+  opacity: 0.68;
+}
+#offers button b {
+  font-size: 13px;
+  color: #ffda90;
+}
+#offers button:disabled b {
+  color: #a8bacc;
+}
+#offers button:not(:disabled):hover,
+#upgrades button:not(:disabled):hover,
+.cards button:not(:disabled):hover {
+  border-color: #ffdb96;
+  background: #254555;
+}
+#offers button span {
+  font-size: 12px;
+  color: #adc5d2;
+}
+#upgrades button small {
+  display: block;
+  color: #bfd1dd;
+  font: 13px/1.45 system-ui;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 5px;
+}
+#upgrades button:disabled,
+.cards button:disabled {
+  border-color: #354859;
+  background: #102031;
+}
+#start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin: 18px auto 24px;
+}
+#tiers p {
+  margin: 6px 0 0;
+  color: #92e9d7;
+}
+#restart:hover {
+  filter: brightness(1.1);
+}
+.cards button strong {
+  font-size: 20px;
+}
+.cards button:disabled strong {
+  color: #c5d2dd;
+}
+#draft-offer {
+  margin-top: 24px;
+}
+#draft-offer button {
+  padding: 24px 18px;
+  gap: 12px;
+  border-top: 3px solid #e1bd7a;
+}
+#draft-offer strong {
+  font-size: 25px;
+}
+#draft-offer span {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.cards[hidden],
+#abilities[hidden] {
+  display: none;
+}
+progress,
+progress::-webkit-progress-bar,
+progress::-webkit-progress-value {
+  border-radius: 4px;
+}
+#hp::-webkit-progress-value {
+  background: linear-gradient(90deg, #38aaac, #95f1cd);
+}
+@media (max-height: 800px) {
+  header,
+  footer {
+    min-height: 62px;
+  }
+  .balance {
+    padding-bottom: 5px;
+    margin-bottom: 8px;
+  }
+  #offers button {
+    padding: 6px 10px;
+    margin-bottom: 5px;
+  }
+  #targeting {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 1000px) {
+  header,
+  footer {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  header > svg {
+    width: 34px;
+  }
+  header h1 {
+    font-size: 19px;
+  }
+  .journey {
+    min-width: 145px;
+  }
+  #upgrades button {
+    padding: 9px;
+  }
 }

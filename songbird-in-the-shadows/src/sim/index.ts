@@ -4,6 +4,13 @@ export * from "./cards";
 
 export const tickMs = 50;
 export const totalWaves = 20;
+export function essenceThroughWave(tier: number, wave: number) {
+  return (
+    wave +
+    Math.floor(((tier - 1) * wave) / totalWaves) +
+    (wave === totalWaves ? 10 : 0)
+  );
+}
 const groupSize = 8;
 const groupIntervalSeconds = 7;
 const waveSize = groupSize * 3;
@@ -108,6 +115,7 @@ function initial(seed: number, meta: Meta, tier: number) {
       maxHealth: { value: health, step: 10, price: 3 },
       regeneration: { value: 0, step: 0.2, price: 3 },
       damage: { value: 1, step: 1, price: 3 },
+      bossDamage: { value: 0, step: 3, price: 60 },
       range: { value: range + upgradeStep * meta.range, step: 10, price: 3 },
       attackSpeed: { value: 2, step: 0.25, price: 3 },
     },
@@ -120,27 +128,36 @@ function initial(seed: number, meta: Meta, tier: number) {
 export type Snapshot = ReturnType<typeof initial>;
 export type Stat = keyof Snapshot["shop"];
 
-// Keep the opening intact. Higher Tiers scale every five Waves.
+// Limit opening HP so the Tower can earn Gold before its first upgrade.
+export function baseHp(tier: number, wave: number) {
+  if (tier < 4) return tier + 1;
+  if (wave === 1) return 4;
+  if (wave <= 5) return 5;
+  return Math.min(tier + 1, wave <= 10 ? 6 : 8);
+}
 function enemyStats(
   { tier, wave, random }: Snapshot,
   sector: number,
   boss: boolean,
   dart: boolean,
+  rush: boolean,
 ) {
   if (boss)
     return tier === 1
       ? { hp: 75, speed: 3.8 }
       : { hp: 44 * (tier + 1), speed: 7 };
   const block = Math.floor((wave - 1) / 5);
-  if (dart) return { hp: tier + 1, speed: 54 + 6 * block };
+  const hp = baseHp(tier, wave);
+  if (dart) return { hp: hp + (rush ? block : 0), speed: 54 + 6 * block };
   const speed = 24 + Math.floor(next(random) * 19);
   if (tier === 1) {
     // Trade three ordinary moths for fragile ones to make room for a heavy.
     if (wave <= 15) return { hp: 2, speed };
     return { hp: [1, 1, 1, 4, 2, 2, 2, 2][sector], speed: speed + 3.5 };
   }
-  const extraHp = sector < groupSize / 2 ? [0, 1, 3, 7][block] : 0;
-  return { hp: tier + 1 + extraHp, speed: speed + 6 * block };
+  const armor = tier >= 4 ? [0, 3, 6, 7 + Math.max(0, tier - 7)] : [0, 1, 3, 7];
+  const extraHp = sector < groupSize / 2 ? armor[block] : 0;
+  return { hp: hp + extraHp, speed: speed + 6 * block };
 }
 type Command =
   | { type: "upgrade"; stat: PermanentStat }
@@ -431,13 +448,19 @@ export function restore(save: Save) {
       state.spawned < lastSpawnId &&
       (tick - state.waveStart) % ticksIn(groupIntervalSeconds) === 0
     ) {
+      // A synchronized second group tests firing rate between Drafts.
+      const rush =
+        state.tier >= 4 &&
+        state.wave > 5 &&
+        state.wave <= 15 &&
+        tick - state.waveStart === ticksIn(groupIntervalSeconds);
       for (let sector = 0; sector < groupSize; sector++) {
         const angle = (sector + next(state.random)) * (360 / groupSize);
         const id = ++state.spawned;
         const boss =
           state.wave === totalWaves && tick === state.waveStart && sector === 0;
-        const dart = state.tier >= 2 && sector === groupSize - 1;
-        const { speed, hp } = enemyStats(state, sector, boss, dart);
+        const dart = rush || (state.tier >= 2 && sector === groupSize - 1);
+        const { speed, hp } = enemyStats(state, sector, boss, dart, rush);
         enemies.push({
           id,
           angle,
@@ -495,7 +518,12 @@ export function restore(save: Save) {
       const boost =
         has("critical") && state.shots % every === 0 ? multiplier : 1;
       const hit = (enemy: Enemy) =>
-        strike(enemy, state.shop.damage.value * boost, "shot");
+        strike(
+          enemy,
+          state.shop.damage.value * boost +
+            (enemy.boss ? state.shop.bossDamage.value : 0),
+          "shot",
+        );
       hit(target);
       const pierced = has("piercing") && choose(target);
       if (pierced) hit(pierced);
@@ -517,8 +545,7 @@ export function restore(save: Save) {
     state.enemies = enemies.filter((e) => e.hp > 0);
     if (!state.health) state.phase = "lost";
     else if (state.spawned === lastSpawnId && !state.enemies.length) {
-      const winBonus = state.wave === totalWaves ? 10 : 0;
-      const reward = 1 + winBonus;
+      const reward = essenceThroughWave(state.tier, state.wave) - state.earned;
       events.push({
         type: "waveCleared",
         wave: state.wave,

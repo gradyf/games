@@ -22,10 +22,16 @@
       <div class="count"><strong id="essence">0</strong> Essence</div>
       <button id="export">Export Run logs</button>
       <span id="current-tier" class="count"></span>
-      <div class="wave"><span>Wave</span> <strong>1 / 20</strong></div>
+      <div class="journey">
+        <div class="wave"><span>Wave</span> <strong>1 / 20</strong></div>
+        <div id="track" aria-hidden="true"></div>
+      </div>
     </header>
     <main>
       <div id="field"></div>
+      <div id="boss" hidden>
+        <span></span><progress aria-label="Boss health"></progress>
+      </div>
       <aside aria-label="Shop">
         <div class="balance">
           Shop <span><strong id="gold">0</strong> Gold</span>
@@ -46,6 +52,18 @@
         <h2></h2>
         <p id="earned"></p>
         <div id="upgrades"></div>
+        <form id="start">
+          <div id="tiers" hidden>
+            <label
+              >Run Tier <input type="number" required min="1" value="1"
+            /></label>
+            <span id="unlocked"></span>
+            <p>
+              <span id="payout"></span>
+            </p>
+          </div>
+          <button id="restart">Start new Run</button>
+        </form>
         <div
           id="card-shop"
           class="cards"
@@ -55,18 +73,6 @@
         >
           <h3>Cards</h3>
         </div>
-        <form id="start">
-          <div id="tiers" hidden>
-            <label
-              >Run Tier <input type="number" required min="1" value="1"
-            /></label>
-            <span id="unlocked"></span>
-            <p>
-              Tier 2 and above bring stronger Enemies and fast violet darts.
-            </p>
-          </div>
-          <button id="restart">Start new Run</button>
-        </form>
       </section>
       <section id="draft" hidden aria-live="polite">
         <small>Draft</small>

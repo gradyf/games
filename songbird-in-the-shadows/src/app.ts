@@ -1,6 +1,12 @@
 import { openProgress, type ProgressStorage } from "./progress";
 import type { PermanentStat } from "./sim";
-export { permanentStats, upgradePrice, upgradeStep } from "./sim";
+export {
+  baseHp,
+  essenceThroughWave,
+  permanentStats,
+  upgradePrice,
+  upgradeStep,
+} from "./sim";
 import {
   create,
   tickMs,
