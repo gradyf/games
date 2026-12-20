@@ -6,9 +6,14 @@ detailed logs for balance and usage analysis.
 
 ## Playing and tuning
 
-The header shows spendable Essence. Each clear pays 1. Clearing the Boss Wave
-pays 11 including the 10 bonus, giving 30 for a win. Defeat on Wave 20 pays
-19 in total. The summary shows gross earnings even after purchases.
+The header shows spendable Essence. Each clear pays 1, plus a cumulative
+Tier bonus of `floor((Tier - 1) × cleared Waves / 20)`. Victory adds 10 more.
+A full Run pays 30 on Tier 1, 35 on Tier 6 and 39 on Tier 10. Defeat on
+Wave 20 pays 19 on Tier 1. The summary shows gross earnings even after purchases.
+
+The Boss bonus costs 60 Gold and doubles in price after each purchase.
+Each level adds 3 damage per Boss hit after critical multipliers, including
+piercing hits. Abilities use their own damage.
 
 Between Runs, +2 max health and +2 range each cost 10, 20, 30, … Essence on
 independent tracks. These small steps let most first losses buy an upgrade
@@ -37,10 +42,10 @@ for the exact ordering.
 | Plan | Shop policy |
 | --- | --- |
 | idle | No purchases |
-| damage | Stop at Tier + 1 damage, the opening threshold for a single hit |
+| damage | Stop at Tier + 1 damage, enough for a single hit through Wave 5 |
 | allDamage | Keep buying damage. Seven purchases cost 381 Gold and the eighth alone costs 384, beyond the remaining Gold from 480 Enemies |
-| volley | Start at the opening threshold, then prioritize attack speed and range with two more damage purchases |
-| sustain | Start at the opening threshold, then mix regeneration and health with attack speed, range and one more damage purchase |
+| volley | Start at Tier + 1 damage, then prioritize attack speed and range with two more damage purchases |
+| sustain | Start at Tier + 1 damage, then mix regeneration and health with attack speed, range and one more damage purchase |
 
 Wins and Waves reached are counts. The two percentages use winners only
 and count any breach from Wave 3 or Wave 11 onward, even if healed. HP
@@ -55,10 +60,27 @@ Tier 1 keeps the first 15 Waves unchanged. The final five Waves
 mix fragile and tougher Enemies and add 3.5 units/s. The Boss has 75 HP
 and moves at 3.8 units/s to give an unupgraded Tower time to fire.
 On higher Tiers, each five-Wave block adds 6 units/s after the opening
-block, including for the dart that starts at 54 units/s. Half the spawn
+block, including for the dart that starts at 54 units/s. On Tiers 2 and 3, half the spawn
 positions gain 0, 1, 3 and 7 HP over the base Tier + 1 HP across those
 blocks. The Boss replaces one of those positions, has 44 × (Tier + 1) HP
 and moves at 7 units/s.
+
+From Tier 4, Wave 1 starts at 4 HP so the Tower can fund its first
+purchase. Waves 2–5 have 5 HP. Later Waves cap base HP at 6 through
+Wave 10 and 8 thereafter. The tougher half gains 0, 3, 6 and then
+7 HP plus one per Tier above 7 in the last block. On Waves 6–15 the
+second group consists of eight darts with 1 extra HP on Waves 6–10
+and 2 on Waves 11–15. This rewards attack speed between Drafts.
+
+The progression report compares Tiers 4–10 with the same 300 seeds,
+nearest targeting, one permanent health and range purchase each, and
+an empty or seven-Card Collection. See `scripts/progression.test.ts`
+for the mixed Shop sequence, which ends with a Boss bonus. Drafts take
+the first available pick in this order — piercing, damage, critical,
+attack speed, frost, range, health. No Abilities are equipped.
+The report counts Runs earning 3 Gold (three kills), clearing Wave 5
+and winning, plus total picks and Boss purchases. Breaches are averaged
+per Run reaching each five-Wave block. Income uses game time at 1×.
 
 ## Durable progress
 
@@ -71,7 +93,7 @@ Reload starts a fresh Run. No offline credit or interrupted combat is restored.
 `songbird:progress` holds an envelope like
 
 ```json
-{"version":4,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3}}
+{"version":5,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3,"collection":[]}}
 ```
 
 The two stats count purchases. Version 2 saves start at Tier 1.

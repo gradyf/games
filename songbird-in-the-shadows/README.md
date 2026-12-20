@@ -14,7 +14,9 @@ Select GitHub Actions as the Pages source. After checks pass on a push to
 main, the workflow publishes the production build at
 https://gradyf.github.io/games/songbird-in-the-shadows/.
 
-Each cleared Wave banks 1 Essence. Victory adds 10. Buy permanent max health
+Each cleared Wave banks 1 Essence. Higher Tiers pay extra as you progress.
+Victory adds 10, bringing the total to 30 plus one per Tier above 1.
+Spend surplus Gold on Boss damage before the final Wave. Buy permanent max health
 or range after a Run, and buy Cards for your Collection. Every 5 Waves a Draft
 offers three Cards from the Collection, and the one you keep lasts the Run:
 Effects change how the Tower fights and Abilities (Bomb, Freeze, Heal) act on

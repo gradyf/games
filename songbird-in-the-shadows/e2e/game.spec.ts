@@ -119,7 +119,7 @@ test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
   await page.waitForFunction(() => !!window.songbird);
   const shop = page.getByRole("complementary", { name: "Shop" });
   const health = shop.getByRole("button", { name: /Max health/ });
-  await expect(shop.getByRole("button")).toHaveCount(5);
+  await expect(shop.getByRole("button")).toHaveCount(6);
   await expect(health).toBeDisabled();
   await page.evaluate(() => window.songbird.advance(100));
   await expect(page.locator("#gold")).toHaveText("3");
@@ -252,6 +252,7 @@ test("win, choose Tier 2 and return to Tier 1 after reloading", async ({
   await finish();
   await expect(page.getByText("Run won")).toBeVisible();
   const tier = page.getByLabel("Run Tier");
+  await expect(page.locator("#card-shop")).toBeVisible();
   await tier.fill("2");
   await start.click();
   await expect(page.locator("#current-tier")).toHaveText("Tier 2");
@@ -578,6 +579,7 @@ for (const speed of [1, 4]) {
     const boss = game.drainEvents().find((e) => e.type === "spawn" && e.boss)!;
     await page.evaluate((n) => window.songbird.advance(n), boss.tick - start);
     await expect(page.locator(".wave")).toHaveText("Boss Wave 20 / 20");
+    await expect(page.locator("#boss progress")).toBeVisible();
     await page.clock.pauseAt(
       new Date(await page.evaluate(() => Date.now() + 1000)),
     );
@@ -594,3 +596,46 @@ for (const speed of [1, 4]) {
     await expect(page.getByText("Run won")).toBeVisible();
   });
 }
+
+test("Tier selection previews rewards and a Boss bonus spends surplus Gold", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "songbird:progress",
+      JSON.stringify({
+        version: 5,
+        revision: 1,
+        meta: {
+          highestTier: 6,
+          range: 1,
+          maxHealth: 1,
+          essence: 23,
+          maxSpeed: 4,
+          collection: [],
+        },
+      }),
+    ),
+  );
+  await page.reload();
+  const tier = page.getByLabel("Run Tier");
+  await expect(page.locator("#card-shop")).toBeHidden();
+  await expect(page.locator("#payout")).toContainText("35 Essence");
+  await tier.fill("1");
+  await expect(page.locator("#payout")).toContainText("30 Essence");
+  await page.getByText("Start new Run").click();
+  await page.waitForFunction(() => !!window.songbird);
+  const bonus = page.getByRole("button", { name: /Boss bonus/ });
+  await expect(bonus).toBeDisabled();
+  await page.evaluate(() => window.songbird.advance(3000));
+  await expect(bonus).toContainText("60 Gold");
+  await bonus.click();
+  await page.evaluate(() => window.songbird.advance(1));
+  await expect(bonus).toContainText("120 Gold");
+  expect(
+    await page.evaluate(() => window.songbird.snapshot().shop.bossDamage.value),
+  ).toBe(3);
+  await page.evaluate(() => window.songbird.advance(20000));
+  await expect(page.getByText(/fire earlier/)).toBeVisible();
+});
