@@ -342,6 +342,9 @@ section {
   color: #c0d0df;
   font: 13px system-ui;
 }
+#potions {
+  margin-top: 12px;
+}
 #abilities {
   display: grid;
   gap: 6px;

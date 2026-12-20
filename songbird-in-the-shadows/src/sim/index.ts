@@ -8,6 +8,8 @@ const groupSize = 8;
 const groupIntervalSeconds = 7;
 const waveSize = groupSize * 3;
 export const range = 185;
+// Each Potion in a Run costs more than the last.
+export const potion = { heal: 30, price: 5, step: 5 };
 export const targetingPriorities = ["nearest", "strongest", "fastest"] as const;
 export type TargetingPriority = (typeof targetingPriorities)[number];
 // Tuning is written in seconds; the simulation counts whole ticks.
@@ -38,6 +40,7 @@ export type Event = { tick: number } & (
   | { type: "shot"; id: number; damage: number; remainingHp: number }
   | { type: "breach"; id: number; health: number }
   | { type: "heal"; health: number }
+  | { type: "potion"; health: number; command: Stamped }
   | { type: "kill"; id: number }
   | {
       type: "waveCleared";
@@ -108,6 +111,7 @@ function initial(seed: number, meta: Meta, tier: number) {
       range: { value: range + upgradeStep * meta.range, step: 10, price: 3 },
       attackSpeed: { value: 2, step: 0.25, price: 3 },
     },
+    potions: { held: 0, price: potion.price },
     enemies: [] as Enemy[],
     cooldown: 0,
     shots: 0,
@@ -142,6 +146,8 @@ type Command =
   | { type: "upgrade"; stat: PermanentStat }
   | { type: "restart"; tier?: number }
   | { type: "buy"; stat: Stat }
+  | { type: "buyPotion" }
+  | { type: "usePotion" }
   | { type: "target"; priority: TargetingPriority }
   | { type: "buyCard"; card: CardId }
   | { type: "pick"; card: CardId }
@@ -327,6 +333,40 @@ export function restore(save: Save) {
         });
         return;
       }
+    }
+    if (
+      command.type === "buyPotion" &&
+      state.phase === "running" &&
+      state.gold >= state.potions.price
+    ) {
+      const { price } = state.potions;
+      state.gold -= price;
+      state.potions.held++;
+      state.potions.price += potion.step;
+      events.push({
+        type: "purchase",
+        price,
+        balance: state.gold,
+        tick: state.tick,
+        command,
+      });
+      return;
+    }
+    if (
+      command.type === "usePotion" &&
+      state.phase === "running" &&
+      state.potions.held > 0 &&
+      state.health < state.shop.maxHealth.value
+    ) {
+      state.potions.held--;
+      state.health = Math.min(
+        state.shop.maxHealth.value,
+        state.health + potion.heal,
+      );
+      const { health, tick } = state;
+      events.push({ type: "potion", health, tick, command });
+      events.push({ type: "heal", health, tick });
+      return;
     }
     if (
       command.type === "upgrade" &&
