@@ -4,7 +4,7 @@ export const tickMs = 50;
 export const totalWaves = 20;
 const groupSize = 8;
 const groupIntervalSeconds = 7;
-const shotsPerSecond = 2;
+
 const waveSize = groupSize * 3;
 export const range = 185;
 type Enemy = {
@@ -20,7 +20,7 @@ type Event = { tick: number } & (
   | { type: "shot" | "breach" | "kill"; id: number }
   | { type: "waveCleared"; wave: number }
   | { type: "won" | "lost" }
-  | { type: "restart" | "rejected"; command: Stamped }
+  | { type: "restart" | "purchase" | "rejected"; command: Stamped }
 );
 function initial(seed: number) {
   return {
@@ -33,12 +33,22 @@ function initial(seed: number) {
     waveStart: 1,
     spawned: 0,
     kills: 0,
+    gold: 0,
+    regenTicks: 0,
+    shop: {
+      maxHealth: { value: 100, step: 10, price: 3 },
+      regeneration: { value: 0, step: 1, price: 3 },
+      damage: { value: 1, step: 1, price: 3 },
+      range: { value: range, step: 10, price: 3 },
+      attackSpeed: { value: 10, step: -1, price: 3 },
+    },
     enemies: [] as Enemy[],
     cooldown: 0,
   };
 }
 export type Snapshot = ReturnType<typeof initial>;
-type Command = { type: "restart" };
+export type Stat = keyof Snapshot["shop"];
+type Command = { type: "restart" } | { type: "buy"; stat: Stat };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
   state: Snapshot;
@@ -64,6 +74,21 @@ export function restore(save: Save) {
   const { seeds, ...data } = copy(save);
   let { state, events, pending, sequence } = data;
   function apply(command: Stamped) {
+    if (
+      command.type === "buy" &&
+      state.phase === "running" &&
+      Object.hasOwn(state.shop, command.stat)
+    ) {
+      const offer = state.shop[command.stat];
+      if (state.gold >= offer.price) {
+        state.gold -= offer.price;
+        offer.value += offer.step;
+        offer.price *= 2;
+        if (command.stat === "maxHealth") state.health += offer.step;
+        events.push({ type: "purchase", tick: state.tick, command });
+        return;
+      }
+    }
     if (command.type !== "restart" || state.phase === "running") {
       events.push({ type: "rejected", tick: state.tick, command });
       return;
@@ -76,6 +101,14 @@ export function restore(save: Save) {
     const tick = ++state.tick;
     for (const command of pending) apply(command);
     pending = [];
+    const { maxHealth, regeneration } = state.shop;
+    if (regeneration.value && ++state.regenTicks >= 5000 / tickMs) {
+      state.health = Math.min(
+        maxHealth.value,
+        state.health + regeneration.value,
+      );
+      state.regenTicks = 0;
+    }
     const enemies = state.enemies;
     const lastSpawnId = state.wave * waveSize;
     if (
@@ -103,7 +136,7 @@ export function restore(save: Save) {
     for (const enemy of enemies) {
       enemy.distance -= (enemy.speed * tickMs) / 1000;
       if (
-        enemy.distance <= range &&
+        enemy.distance <= state.shop.range.value &&
         (!target ||
           enemy.distance < target.distance ||
           (enemy.distance === target.distance && enemy.id < target.id))
@@ -112,10 +145,12 @@ export function restore(save: Save) {
     }
     if (state.cooldown > 0) state.cooldown--;
     if (target && !state.cooldown) {
-      state.cooldown = 1000 / (shotsPerSecond * tickMs);
+      state.cooldown = Math.max(1, state.shop.attackSpeed.value);
       events.push({ type: "shot", tick, id: target.id });
-      if (--target.hp === 0) {
+      target.hp -= state.shop.damage.value;
+      if (target.hp <= 0) {
         state.kills++;
+        state.gold++;
         events.push({ type: "kill", tick, id: target.id });
       }
     }
@@ -128,7 +163,7 @@ export function restore(save: Save) {
         if (!state.health) break;
       }
     }
-    state.enemies = enemies.filter((e) => e.hp);
+    state.enemies = enemies.filter((e) => e.hp > 0);
     if (!state.health) state.phase = "lost";
     else if (state.spawned === lastSpawnId && !state.enemies.length) {
       events.push({ type: "waveCleared", wave: state.wave, tick });

@@ -147,3 +147,53 @@ h2 {
   border-left: 13px solid currentColor;
   border-right: 0;
 }
+#field {
+  right: clamp(240px, 23vw, 330px);
+}
+aside {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: clamp(240px, 23vw, 330px);
+  background: #0b1423;
+  border-left: 1px solid #233249;
+  padding: clamp(12px, 2vw, 28px);
+  overflow: auto;
+}
+.balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 24px Georgia;
+  margin-bottom: 16px;
+}
+.balance span {
+  color: #ffd690;
+  font: 16px system-ui;
+}
+aside button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  padding: 10px;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  align-items: center;
+  border-color: #cfad74;
+}
+aside button span {
+  grid-column: span 2;
+  color: #c0d0df;
+  font: 13px system-ui;
+}
+aside button:disabled {
+  cursor: default;
+  background: #101d2f;
+  color: #d2dfeb;
+  border-color: #293e55;
+}
+aside button:disabled b {
+  color: #adbccd;
+}

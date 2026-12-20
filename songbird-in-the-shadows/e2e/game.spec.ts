@@ -107,3 +107,26 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
   await page.clock.runFor(64);
   expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
 });
+
+test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const shop = page.getByRole("complementary", { name: "Shop" });
+  const health = shop.getByRole("button", { name: /Max health/ });
+  await expect(shop.getByRole("button")).toHaveCount(5);
+  await expect(health).toBeDisabled();
+  await page.evaluate(() => window.songbird.advance(100));
+  await expect(page.locator("#gold")).toHaveText("3");
+  await health.click();
+  await page.evaluate(() => window.songbird.advance(1));
+  await expect(page.locator("#health")).toHaveText("110 / 110");
+  await expect(page.locator("#gold")).toHaveText("0");
+  await expect(health).toContainText("6 Gold");
+  await page.evaluate(() => window.songbird.advance(20000));
+  await page.getByText("Start new Run").click();
+  await expect(page.locator("#gold")).toHaveText("0");
+  await expect(health).toContainText("3 Gold");
+  await expect(page.locator("#health")).toHaveText("100 / 100");
+});

@@ -1,6 +1,6 @@
-import { create, tickMs, type Snapshot } from "./sim";
-export type { Snapshot };
-export { range, totalWaves } from "./sim";
+import { create, tickMs, type Snapshot, type Stat } from "./sim";
+export type { Snapshot, Stat };
+export { range, totalWaves, tickMs } from "./sim";
 
 export function driver(seed: number, paused: boolean) {
   const game = create(seed);
@@ -67,6 +67,9 @@ export function driver(seed: number, paused: boolean) {
     faster() {
       sampleClock();
       return catchingUp ? speed : present("speed").speed;
+    },
+    buy(stat: Stat) {
+      if (!catchingUp) game.submit({ type: "buy", stat });
     },
     restart() {
       game.submit({ type: "restart" });
