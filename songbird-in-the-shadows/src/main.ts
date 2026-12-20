@@ -15,6 +15,7 @@ import {
   startDriver,
   observe,
   totalWaves,
+  tickMs,
   targetingPriorities,
   type TargetingPriority,
   type Stat,
@@ -144,7 +145,9 @@ function cardButton(id: CardId) {
   const kind = document.createElement("em");
   const text = document.createElement("span");
   name.textContent = card.name;
-  kind.textContent = card.kind === "effect" ? "Effect" : "Boost";
+  kind.textContent = { effect: "Effect", ability: "Ability", boost: "Boost" }[
+    card.kind
+  ];
   text.textContent = card.text;
   button.append(name, kind, text);
   return button;
@@ -174,6 +177,48 @@ function showDraft(state: Snapshot) {
       return button;
     }),
   );
+}
+// One row per held Ability: a cast button showing its cooldown, and an auto switch.
+const abilityRows = new Map<CardId, (state: Snapshot, busy: boolean) => void>();
+function showAbilities(state: Snapshot, catchingUp: boolean) {
+  const panel = get("#abilities");
+  panel.hidden = !state.abilities.length;
+  const held = state.abilities.map((a) => a.card).join();
+  if (panel.dataset.held !== held) {
+    panel.dataset.held = held;
+    abilityRows.clear();
+    panel.replaceChildren(
+      ...state.abilities.map(({ card }) => {
+        const row = document.createElement("div");
+        const button = document.createElement("button");
+        const name = document.createElement("strong");
+        const status = document.createElement("b");
+        const label = document.createElement("label");
+        const auto = document.createElement("input");
+        name.textContent = cards[card].name;
+        button.append(name, status);
+        button.onclick = () => app.cast(card);
+        auto.type = "checkbox";
+        auto.onchange = () => app.autoCast(card, auto.checked);
+        label.append(auto, "Auto");
+        label.title = cards[card].name + " fires on its own";
+        auto.ariaLabel = label.title;
+        row.append(button, label);
+        abilityRows.set(card, (state, busy) => {
+          const ability = state.abilities.find((a) => a.card === card)!;
+          const seconds = Math.ceil(ability.cooldown / (1000 / tickMs));
+          status.textContent = ability.cooldown ? seconds + " s" : "Ready";
+          button.disabled = busy || ability.cooldown > 0;
+          // Mirror the simulation, so a rejected change snaps back.
+          auto.checked = ability.auto;
+          auto.disabled = busy;
+        });
+        return row;
+      }),
+    );
+  }
+  const busy = catchingUp || state.phase !== "running";
+  for (const update of abilityRows.values()) update(state, busy);
 }
 const pause = get("#pause");
 pause.onclick = () => {
@@ -232,6 +277,7 @@ function create(this: Phaser.Scene) {
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
       showTargeting(current, catchingUp);
+      showAbilities(current, catchingUp);
       const max = current.shop.maxHealth.value;
       get("#health").textContent = current.health + " / " + max;
       document.querySelector("progress")!.max = max;

@@ -342,3 +342,34 @@ section {
   color: #c0d0df;
   font: 13px system-ui;
 }
+#abilities {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+#abilities div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+#abilities button {
+  margin: 0;
+  padding: 8px 10px;
+  border-color: #6ee5ce;
+}
+#abilities strong {
+  font: bold 14px system-ui;
+  color: inherit;
+}
+#abilities b {
+  font-size: 13px;
+}
+#abilities label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: #c0d0df;
+  font: 12px system-ui;
+  cursor: pointer;
+}

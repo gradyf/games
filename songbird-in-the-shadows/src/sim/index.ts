@@ -10,6 +10,7 @@ const waveSize = groupSize * 3;
 export const range = 185;
 export const targetingPriorities = ["nearest", "strongest", "fastest"] as const;
 export type TargetingPriority = (typeof targetingPriorities)[number];
+export type Ability = { card: CardId; cooldown: number; auto: boolean };
 type Enemy = {
   id: number;
   angle: number;
@@ -45,6 +46,9 @@ export type Event = { tick: number } & (
   | { type: "won" | "lost" }
   | { type: "draft"; offer: CardId[] }
   | { type: "picked"; card: CardId; command: Stamped }
+  | { type: "cast"; card: CardId; auto: boolean }
+  | { type: "autoCast"; card: CardId; on: boolean; command: Stamped }
+  | { type: "blast"; id: number; damage: number; remainingHp: number }
   | { type: "purchase"; price: number; balance: number; command: Stamped }
   | { type: "restart" | "targeted" | "rejected"; command: Stamped }
 );
@@ -82,6 +86,8 @@ function initial(seed: number, meta: Meta, tier: number) {
     deck: [...meta.collection],
     draft: [] as CardId[],
     cards: [] as CardId[],
+    abilities: [] as Ability[],
+    frozen: 0,
     tick: 0,
     phase: "running" as "running" | "draft" | "won" | "lost",
     health,
@@ -111,7 +117,9 @@ type Command =
   | { type: "buy"; stat: Stat }
   | { type: "target"; priority: TargetingPriority }
   | { type: "buyCard"; card: CardId }
-  | { type: "pick"; card: CardId };
+  | { type: "pick"; card: CardId }
+  | { type: "cast"; card: CardId }
+  | { type: "autoCast"; card: CardId; on: boolean };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
   state: Snapshot;
@@ -151,15 +159,17 @@ export function restore(save: Save) {
   function take(id: CardId) {
     const card = cards[id];
     state.cards.push(id);
+    if (card.kind === "ability")
+      state.abilities.push({ card: id, cooldown: 0, auto: false });
     if (card.kind === "boost") {
       state.shop[card.stat].value += card.amount;
       if (card.stat === "maxHealth") state.health += card.amount;
     }
   }
   function openDraft(tick: number) {
-    // Effects already taken this Run are not offered again.
+    // Effects and Abilities already taken this Run are not offered again.
     const eligible = state.deck.filter(
-      (id) => cards[id].kind !== "effect" || !state.cards.includes(id),
+      (id) => cards[id].kind === "boost" || !state.cards.includes(id),
     );
     const offer: CardId[] = [];
     while (offer.length < draftSize && eligible.length) {
@@ -171,7 +181,60 @@ export function restore(save: Save) {
     state.phase = "draft";
     events.push({ type: "draft", offer, tick });
   }
+  function strike(enemy: Enemy, amount: number, type: "shot" | "blast") {
+    const damage = Math.min(enemy.hp, amount);
+    enemy.hp -= damage;
+    const tick = state.tick;
+    events.push({ type, tick, id: enemy.id, damage, remainingHp: enemy.hp });
+    if (enemy.hp <= 0) {
+      state.kills++;
+      state.gold++;
+      events.push({ type: "kill", tick, id: enemy.id });
+    }
+  }
+  function cast(ability: Ability, auto: boolean) {
+    const card = cards[ability.card];
+    if (card.kind !== "ability") return;
+    ability.cooldown = (card.cooldown * 1000) / tickMs;
+    events.push({ type: "cast", card: ability.card, auto, tick: state.tick });
+    if (ability.card === "bomb")
+      for (const enemy of state.enemies)
+        if (enemy.hp > 0 && enemy.distance <= cards.bomb.radius)
+          strike(enemy, cards.bomb.damage, "blast");
+    if (ability.card === "freeze")
+      state.frozen = (cards.freeze.seconds * 1000) / tickMs;
+    if (ability.card === "heal") {
+      const max = state.shop.maxHealth.value;
+      state.health = Math.min(max, state.health + cards.heal.amount);
+      events.push({ type: "heal", health: state.health, tick: state.tick });
+    }
+    state.enemies = state.enemies.filter((e) => e.hp > 0);
+  }
   function apply(command: Stamped) {
+    const ability =
+      command.type === "cast" &&
+      state.phase === "running" &&
+      state.abilities.find((a) => a.card === command.card);
+    if (ability && ability.cooldown === 0) {
+      cast(ability, false);
+      return;
+    }
+    const switched =
+      command.type === "autoCast" &&
+      (state.phase === "running" || state.phase === "draft") &&
+      typeof command.on === "boolean" &&
+      state.abilities.find((a) => a.card === command.card);
+    if (switched && command.type === "autoCast") {
+      switched.auto = command.on;
+      events.push({
+        type: "autoCast",
+        card: command.card,
+        on: command.on,
+        tick: state.tick,
+        command,
+      });
+      return;
+    }
     if (
       command.type === "pick" &&
       state.phase === "draft" &&
@@ -275,8 +338,13 @@ export function restore(save: Save) {
   }
   function step() {
     const tick = ++state.tick;
+    for (const ability of state.abilities)
+      ability.cooldown = Math.max(0, ability.cooldown - 1);
     for (const command of pending) apply(command);
     pending = [];
+    // Abilities set to fire on their own act after external commands.
+    for (const ability of state.abilities)
+      if (ability.auto && ability.cooldown === 0) cast(ability, true);
     const { maxHealth, regeneration } = state.shop;
     // Accumulate thousandths of a health point, keeping the remainder.
     state.healingProgress += Math.round(regeneration.value * tickMs);
@@ -319,7 +387,10 @@ export function restore(save: Save) {
       }
     }
     const has = (id: CardId) => state.cards.includes(id);
-    for (const enemy of enemies) {
+    // Frozen Enemies, including any that spawn meanwhile, hold their ground.
+    const frozen = state.frozen > 0;
+    if (frozen) state.frozen--;
+    for (const enemy of frozen ? [] : enemies) {
       const { radius, factor } = cards.frostAura;
       const slowed = has("frostAura") && enemy.distance <= radius;
       enemy.distance -= (enemy.speed * (slowed ? factor : 1) * tickMs) / 1000;
@@ -358,22 +429,8 @@ export function restore(save: Save) {
       const { every, multiplier } = cards.critical;
       const boost =
         has("critical") && state.shots % every === 0 ? multiplier : 1;
-      const hit = (enemy: Enemy) => {
-        const damage = Math.min(enemy.hp, state.shop.damage.value * boost);
-        enemy.hp -= damage;
-        events.push({
-          type: "shot",
-          tick,
-          id: enemy.id,
-          damage,
-          remainingHp: enemy.hp,
-        });
-        if (enemy.hp <= 0) {
-          state.kills++;
-          state.gold++;
-          events.push({ type: "kill", tick, id: enemy.id });
-        }
-      };
+      const hit = (enemy: Enemy) =>
+        strike(enemy, state.shop.damage.value * boost, "shot");
       hit(target);
       const pierced = has("piercing") && choose(target);
       if (pierced) hit(pierced);

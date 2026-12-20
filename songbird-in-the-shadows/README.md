@@ -17,7 +17,9 @@ https://gradyf.github.io/games/songbird-in-the-shadows/.
 Each cleared Wave banks 1 Essence. Victory adds 10. Buy permanent max health
 or range after a Run, and buy Cards for your Collection. Every 5 Waves a Draft
 offers three Cards from the Collection, and the one you keep lasts the Run:
-Effects change how the Tower fights and are offered once per Run; Boosts
-raise a Shop stat by more than a purchase. Use **Export Run logs** in the header to download recent
+Effects change how the Tower fights and Abilities (Bomb, Freeze, Heal) act on
+a cooldown, both offered once per Run; Boosts raise a Shop stat by more than a
+purchase. Click a ready Ability to cast it, or tick Auto to let it fire on its
+own. Use **Export Run logs** in the header to download recent
 history for analysis. [Progress and Run history](RUNS.md) covers save recovery,
 the export schema, example queries and the issue #9 handoff.

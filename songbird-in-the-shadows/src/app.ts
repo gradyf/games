@@ -11,7 +11,7 @@ import {
 } from "./sim";
 export { cards, cardIds, type CardId } from "./sim";
 export type { TargetingPriority, Snapshot, Stat };
-export { targetingPriorities, range, totalWaves } from "./sim";
+export { targetingPriorities, range, totalWaves, tickMs } from "./sim";
 
 export type Control = {
   type: "pause" | "speed" | "catch-up";
@@ -118,6 +118,12 @@ export function startDriver(
     faster() {
       sampleClock();
       return catchingUp ? speed : present("speed").speed;
+    },
+    cast(card: CardId) {
+      play({ type: "cast", card });
+    },
+    autoCast(card: CardId, on: boolean) {
+      play({ type: "autoCast", card, on });
     },
     buy(stat: Stat) {
       play({ type: "buy", stat });
