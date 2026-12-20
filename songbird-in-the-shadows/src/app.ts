@@ -17,7 +17,7 @@ import {
 } from "./sim";
 export { cards, cardIds, type CardId } from "./sim";
 export type { TargetingPriority, Snapshot, Stat };
-export { targetingPriorities, range, totalWaves, tickMs } from "./sim";
+export { targetingPriorities, range, totalWaves, tickMs, potion } from "./sim";
 
 export type Control = {
   type: "pause" | "speed" | "catch-up";
@@ -133,6 +133,12 @@ export function startDriver(
     },
     buy(stat: Stat) {
       play({ type: "buy", stat });
+    },
+    buyPotion() {
+      play({ type: "buyPotion" });
+    },
+    usePotion() {
+      play({ type: "usePotion" });
     },
     target(priority: TargetingPriority) {
       play({ type: "target", priority });

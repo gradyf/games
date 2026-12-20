@@ -119,7 +119,7 @@ test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
   await page.waitForFunction(() => !!window.songbird);
   const shop = page.getByRole("complementary", { name: "Shop" });
   const health = shop.getByRole("button", { name: /Max health/ });
-  await expect(shop.getByRole("button")).toHaveCount(6);
+  await expect(shop.getByRole("button")).toHaveCount(8);
   await expect(health).toBeDisabled();
   await page.evaluate(() => window.songbird.advance(100));
   await expect(page.locator("#gold")).toHaveText("3");
@@ -133,6 +133,41 @@ test("spend Gold mid-Wave and start the next Run with a fresh Shop", async ({
   await expect(page.locator("#gold")).toHaveText("0");
   await expect(health).toContainText("3 Gold");
   await expect(page.locator("#health")).toHaveText("100 / 100");
+});
+
+test("buy Potions at rising prices and use one to heal the Tower", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(testSeed);
+  const step = async (ticks: number) => {
+    expected.advance(ticks);
+    const actual = await page.evaluate((t) => {
+      window.songbird.advance(t);
+      return [window.songbird.snapshot(), window.songbird.drainEvents()];
+    }, ticks);
+    expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+  };
+  const potions = page.getByRole("group", { name: "Potions" });
+  const buy = potions.getByRole("button", { name: /^Potion/ });
+  const use = potions.getByRole("button", { name: /Use Potion/ });
+  await expect(buy).toContainText("5 Gold");
+  await expect(use).toContainText("0 held");
+  await expect(use).toBeDisabled();
+  await step(300);
+  await expect(page.locator("#health")).toHaveText("96 / 100");
+  await buy.click();
+  expected.submit({ type: "buyPotion" });
+  await step(1);
+  await expect(buy).toContainText("10 Gold");
+  await expect(use).toContainText("1 held");
+  await use.click();
+  expected.submit({ type: "usePotion" });
+  await step(1);
+  await expect(page.locator("#health")).toHaveText("100 / 100");
+  await expect(use).toContainText("0 held");
+  await expect(use).toBeDisabled();
 });
 
 test("a purchase cannot affect ticks due before the click", async ({
