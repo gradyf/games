@@ -346,6 +346,9 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
     await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
     await page.clock.runFor(48);
     expected.advance(20 * value);
+    expect(await page.evaluate(() => window.songbird.drainEvents())).toEqual(
+      expected.drainEvents(),
+    );
     expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
       expected.snapshot(),
     );

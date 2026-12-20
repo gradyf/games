@@ -51,12 +51,14 @@ export type Meta = {
   maxHealth: number;
   range: number;
 };
+export const baseMaxSpeed = 2;
+export const speedCap = 4;
 export const permanentStats = ["maxHealth", "range", "maxSpeed"] as const;
 export type PermanentStat = (typeof permanentStats)[number];
 export const upgradeStep = 2;
 export function upgradePrice(meta: Meta, stat: PermanentStat) {
-  if (stat === "maxSpeed" && meta.maxSpeed >= 4) return undefined;
-  const level = stat === "maxSpeed" ? meta.maxSpeed - 2 : meta[stat];
+  if (stat === "maxSpeed" && meta.maxSpeed >= speedCap) return undefined;
+  const level = stat === "maxSpeed" ? meta.maxSpeed - baseMaxSpeed : meta[stat];
   return 10 * (level + 1);
 }
 function unlocked(meta: Meta, tier: number) {
@@ -114,7 +116,7 @@ export function create(
   seed: number,
   meta: Meta = {
     highestTier: 1,
-    maxSpeed: 2,
+    maxSpeed: baseMaxSpeed,
     essence: 0,
     maxHealth: 0,
     range: 0,

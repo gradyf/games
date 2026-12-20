@@ -1,4 +1,4 @@
-import type { Meta } from "./sim";
+import { type Meta, baseMaxSpeed, speedCap } from "./sim";
 
 export type ProgressStorage = Pick<Storage, "getItem" | "setItem"> & {
   writable?: () => boolean;
@@ -27,7 +27,7 @@ function decode(raw: string | null): Save | "newer" | undefined {
       data.version = 3;
     }
     if (data.version === 3) {
-      data.meta.maxSpeed = 2;
+      data.meta.maxSpeed = baseMaxSpeed;
       data.version = 4;
     }
     const { revision, meta } = data;
@@ -40,8 +40,8 @@ function decode(raw: string | null): Save | "newer" | undefined {
       natural(meta.highestTier) &&
       meta.highestTier > 0 &&
       natural(meta.maxSpeed) &&
-      meta.maxSpeed >= 2 &&
-      meta.maxSpeed <= 4
+      meta.maxSpeed >= baseMaxSpeed &&
+      meta.maxSpeed <= speedCap
     )
       return { revision, meta };
   } catch {

@@ -118,7 +118,7 @@ const upgrades = permanentStats.map((stat) => {
   return ({ meta }: Snapshot) => {
     const price = upgradePrice(meta, stat);
     if (price === undefined) {
-      button.textContent = "4× game speed unlocked";
+      button.textContent = `${meta.maxSpeed}× game speed unlocked`;
       button.disabled = true;
       return;
     }
