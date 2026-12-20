@@ -18,6 +18,7 @@ test("the first Wave banks Gold but hides the Shop and rejects early commands", 
     "gold",
     "targeting",
     "potions",
+    "consumables",
     "draft",
     "deck",
     "cards",
@@ -94,8 +95,10 @@ test("only revealed Card kinds can be bought even with enough Essence", () => {
   });
   early.drainEvents();
   early.submit({ type: "buyCard", card: "bomb" });
+  early.submit({ type: "buyCard", card: "firepot" });
   early.submit({ type: "buyCard", card: "piercing" });
   expect(early.drainEvents().map((e) => e.type)).toEqual([
+    "rejected",
     "rejected",
     "purchase",
   ]);
@@ -129,4 +132,19 @@ test("consecutive defeats fund upgrades and reveal the remaining Card kinds", ()
   expect(reveals(game)).toEqual(["abilities", "consumables"]);
   game.submit({ type: "upgrade", stat: "range" });
   expect(game.snapshot().meta).toMatchObject({ essence: 25, range: 1 });
+});
+
+test("the first Consumable can be bought, drafted and used after 19 clears", () => {
+  const game = create(6);
+  game.advance(20000);
+  game.submit({ type: "buyCard", card: "firepot" });
+  game.submit({ type: "restart" });
+  game.advance(20000);
+  expect(game.snapshot().draft).toEqual(["firepot"]);
+  game.submit({ type: "pick", card: "firepot" });
+  expect(game.snapshot().consumables).toEqual([{ card: "firepot", held: 1 }]);
+  game.advance(1);
+  game.submit({ type: "useConsumable", card: "firepot" });
+  game.advance(1);
+  expect(game.snapshot().consumables).toEqual([{ card: "firepot", held: 0 }]);
 });

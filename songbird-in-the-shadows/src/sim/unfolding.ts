@@ -13,7 +13,7 @@ export const milestones = {
 } as const;
 export type System = keyof typeof milestones | "tiers";
 export function available(clears: number, id: CardId) {
-  const kind: string = cards[id].kind;
+  const kind = cards[id].kind;
   if (kind === "ability") return clears >= milestones.abilities;
   if (kind === "consumable") return clears >= milestones.consumables;
   return clears >= milestones.cards;

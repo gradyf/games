@@ -43,7 +43,7 @@ Every Card the player owns.
 The Cards a Draft can draw from. At first the Deck is the whole Collection; once deck building is revealed, the Deck is a size-limited selection the player makes from the Collection before each Run.
 
 **Card kinds**:
-An **Effect** changes how the Tower fights for the rest of the Run; an **Ability** Card gives the Tower an Ability; a **Boost** strengthens a stat for the Run, more than a Shop purchase; a **Consumable** is a single-use item the player holds until used.
+An **Effect** changes how the Tower fights for the rest of the Run; an **Ability** Card gives the Tower an Ability; a **Boost** strengthens a stat for the Run, more than a Shop purchase; a **Consumable** is a single-use item the player holds and uses like a Potion; a Draft can offer it again, and each pick adds one more.
 
 ### Inside a Run
 

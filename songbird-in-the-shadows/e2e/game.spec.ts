@@ -583,6 +583,54 @@ test("pick an Ability, cast it by click, watch its cooldown, then let it fire on
   ).toBeChecked();
 });
 
+test("pick a Consumable in a Draft and use it like a Potion", async ({
+  page,
+}) => {
+  const meta = {
+    ...returning,
+    collection: ["firepot"] as CardId[],
+  };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(testSeed, meta);
+  const step = async (ticks: number) => {
+    expected.advance(ticks);
+    const actual = await page.evaluate((t) => {
+      window.songbird.advance(t);
+      return [window.songbird.snapshot(), window.songbird.drainEvents()];
+    }, ticks);
+    expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+    return actual[1] as { type: string }[];
+  };
+  await step(20000);
+  const consumables = page.getByRole("group", { name: "Consumables" });
+  await expect(consumables).toBeHidden();
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Firepot/ })
+    .click();
+  expected.submit({ type: "pick", card: "firepot" });
+  await step(200);
+  const use = consumables.getByRole("button", { name: /Use Firepot/ });
+  await expect(use).toContainText("1 held");
+  await use.click();
+  expected.submit({ type: "useConsumable", card: "firepot" });
+  const events = await step(1);
+  expect(events[0]).toMatchObject({ type: "consumableUsed" });
+  expect(events.some((e) => e.type === "blast")).toBe(true);
+  await expect(use).toContainText("0 held");
+  await expect(use).toBeDisabled();
+});
+
 for (const speed of [1, 4]) {
   test(`the Boss survives the first 12 game seconds at ${speed}×`, async ({
     page,
@@ -704,4 +752,30 @@ test("first clears reveal the Shop and speed once, even across reloads", async (
   await page.evaluate(() => window.songbird.advance(500));
   await expect(page.locator("#speed")).toBeVisible();
   await expect(page.getByRole("status")).toContainText("Game speed");
+});
+
+test("a first defeat reveals Cards and keeps their effects available on reload", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  const ready = () => page.waitForFunction(() => !!window.songbird);
+  await ready();
+  await page.evaluate(() => window.songbird.advance(20000));
+  await expect(page.getByLabel("Run Tier")).toBeHidden();
+  const store = page.getByRole("group", { name: "Buy Cards" });
+  await expect(store.getByRole("button", { name: /Bomb/ })).toBeVisible();
+  await store.getByRole("button", { name: /Firepot/ }).click();
+  await page.reload();
+  await ready();
+  await expect(page.locator("#targeting")).toBeVisible();
+  await expect(page.locator("#potions")).toBeVisible();
+  await expect(page.getByRole("status")).toBeHidden();
+  await page.evaluate(() => window.songbird.advance(20000));
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Firepot/ })
+    .click();
+  await expect(page.getByRole("button", { name: /Use Firepot/ })).toContainText(
+    "1 held",
+  );
 });

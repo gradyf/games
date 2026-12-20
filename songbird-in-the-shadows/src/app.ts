@@ -18,7 +18,7 @@ import {
   type Stat,
   type CardId,
 } from "./sim";
-export { cards, cardIds, type CardId } from "./sim";
+export { cards, cardIds, heals, type CardId } from "./sim";
 export type { TargetingPriority, Snapshot, Stat };
 export { targetingPriorities, range, totalWaves, tickMs, potion } from "./sim";
 
@@ -146,6 +146,9 @@ export function startDriver(
     },
     usePotion() {
       play({ type: "usePotion" });
+    },
+    useConsumable(card: CardId) {
+      play({ type: "useConsumable", card });
     },
     target(priority: TargetingPriority) {
       play({ type: "target", priority });
