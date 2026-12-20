@@ -1,9 +1,15 @@
 import { openProgress, type ProgressStorage } from "./progress";
 import type { PermanentStat } from "./sim";
 export { permanentStats, upgradePrice, upgradeStep } from "./sim";
-import { create, tickMs, type Snapshot, type Stat } from "./sim";
-export type { Snapshot, Stat };
-export { range, totalWaves } from "./sim";
+import {
+  create,
+  tickMs,
+  type TargetingPriority,
+  type Snapshot,
+  type Stat,
+} from "./sim";
+export type { TargetingPriority, Snapshot, Stat };
+export { targetingPriorities, range, totalWaves } from "./sim";
 
 export type Control = {
   type: "pause" | "speed" | "catch-up";
@@ -67,6 +73,10 @@ export function driver(
     for (const listen of controls) listen(control);
     return control;
   }
+  // Resolve ticks due before a click, including time spent hidden.
+  function play(command: Parameters<typeof game.submit>[0]) {
+    if (!catchingUp && !frame().catchingUp) game.submit(command);
+  }
   function frame() {
     sampleClock();
     const ticks = Math.min(100, Math.floor(elapsed / tickMs));
@@ -101,9 +111,10 @@ export function driver(
       return catchingUp ? speed : present("speed").speed;
     },
     buy(stat: Stat) {
-      // Resolve ticks due before this click, including time spent hidden.
-      if (!catchingUp && !frame().catchingUp)
-        game.submit({ type: "buy", stat });
+      play({ type: "buy", stat });
+    },
+    target(priority: TargetingPriority) {
+      play({ type: "target", priority });
     },
     saveWarning: progress.warning,
     upgrade(stat: PermanentStat) {
