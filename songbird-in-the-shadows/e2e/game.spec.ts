@@ -44,3 +44,39 @@ test("paused Wave matches headless combat and shows both outcomes", async ({
   await expect(page.getByText("Wave cleared")).toBeVisible();
   await expect(page.locator("#health")).toHaveText("2 / 100");
 });
+
+test("speed respects initial unlocks and missed frames earn time only once", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  const speed = page.getByRole("button", { name: "Change speed" });
+  await speed.dispatchEvent("click");
+  await speed.dispatchEvent("click");
+  await expect(speed).toHaveText("1×", { timeout: 1000 });
+  await speed.dispatchEvent("click");
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  await page.clock.fastForward(3000);
+  await page.clock.runFor(80);
+  await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
+  await page.clock.runFor(96);
+  const expected = create(6);
+  // At 2×, 3080 ms earns 123 ticks and leaves 10 ms toward the next.
+  expected.advance(123);
+  expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
+    expected.snapshot(),
+  );
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  await page.clock.fastForward(2000);
+  await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
+  await page.clock.runFor(96);
+  expected.advance(80);
+  expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
+    expected.snapshot(),
+  );
+  await page.reload();
+  await page.clock.runFor(64);
+  expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
+});

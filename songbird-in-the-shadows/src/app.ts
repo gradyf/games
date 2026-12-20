@@ -13,38 +13,38 @@ export function driver(seed: number, paused: boolean) {
   const listeners = new Set<
     (events: ReturnType<typeof game.drainEvents>) => void
   >();
-  function read() {
+  function publish() {
     current = game.snapshot();
     const events = game.drainEvents();
     if (events.length)
       for (const listener of listeners) listener(structuredClone(events));
   }
   function advance(ticks: number) {
-    if (!Number.isSafeInteger(ticks) || ticks < 0)
-      throw new RangeError("Expected whole ticks");
-    if (!ticks) return;
-    if (ticks > 1) game.advance(ticks - 1);
-    previous = game.snapshot();
-    game.advance(1);
-    read();
+    const result = game.advance(ticks, true);
+    previous = result.previous ?? current;
+    publish();
+    return result.ticks;
   }
-  function frame() {
+  function sampleClock() {
     const now = performance.now();
-    if (
-      !catchingUp &&
-      last !== undefined &&
-      !paused &&
-      current.phase === "running"
-    )
+    if (last !== undefined && !paused && current.phase === "running")
       elapsed += (now - last) * speed;
     last = now;
+  }
+  let presentationSequence = 0;
+  function present(type: "pause" | "speed" | "catch-up") {
+    const sequence = presentationSequence++;
+    if (type === "pause") paused = !paused;
+    if (type === "speed") speed = speed === 1 ? 2 : 1;
+    if (type === "catch-up") catchingUp = !catchingUp;
+    return { sequence, type, paused, speed, catchingUp };
+  }
+  function frame() {
+    sampleClock();
     const ticks = Math.min(100, Math.floor(elapsed / tickMs));
-    if (!paused && ticks) {
-      advance(ticks);
-      elapsed -= ticks * tickMs;
-    }
+    if (ticks) elapsed -= advance(ticks) * tickMs;
     if (current.phase !== "running") elapsed = 0;
-    catchingUp = elapsed >= tickMs;
+    if (catchingUp !== elapsed >= tickMs) present("catch-up");
     return {
       previous,
       current,
@@ -61,18 +61,16 @@ export function driver(seed: number, paused: boolean) {
       listeners.add(listener);
     },
     pause() {
-      frame();
-      if (!catchingUp) paused = !paused;
-      return paused;
+      sampleClock();
+      return catchingUp ? paused : present("pause").paused;
     },
     faster() {
-      frame();
-      if (!catchingUp) speed = (speed % 4) + 1;
-      return speed;
+      sampleClock();
+      return catchingUp ? speed : present("speed").speed;
     },
     restart() {
       game.submit({ type: "restart" });
-      read();
+      publish();
       previous = current;
       last = undefined;
       elapsed = 0;

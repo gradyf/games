@@ -1,7 +1,10 @@
 import { seeder, next } from "./random";
 
 export const tickMs = 50;
-export const waveSize = 24;
+const groupSize = 8;
+const groupIntervalSeconds = 7;
+const shotsPerSecond = 2;
+const waveSize = groupSize * 3;
 export const range = 166;
 type Enemy = {
   id: number;
@@ -69,9 +72,12 @@ export function restore(save: Save) {
     for (const command of pending) apply(command);
     pending = [];
     const enemies = state.enemies;
-    if (state.spawned < waveSize && (tick - 1) % 140 === 0) {
-      for (let sector = 0; sector < 8; sector++) {
-        const angle = (sector + next(state.random)) * 45;
+    if (
+      state.spawned < waveSize &&
+      (tick - 1) % ((groupIntervalSeconds * 1000) / tickMs) === 0
+    ) {
+      for (let sector = 0; sector < groupSize; sector++) {
+        const angle = (sector + next(state.random)) * (360 / groupSize);
         const speed = 24 + Math.floor(next(state.random) * 19);
         const id = ++state.spawned;
         enemies.push({ id, angle, distance: 258, speed, hp: 2 });
@@ -89,7 +95,7 @@ export function restore(save: Save) {
     }
     if (state.cooldown > 0) state.cooldown--;
     if (target && !state.cooldown) {
-      state.cooldown = 1000 / (2 * tickMs);
+      state.cooldown = 1000 / (shotsPerSecond * tickMs);
       events.push({ type: "shot", tick, id: target.id });
       if (--target.hp === 0) {
         state.kills++;
@@ -111,15 +117,21 @@ export function restore(save: Save) {
     if (state.phase !== "running") events.push({ type: state.phase, tick });
   }
   return {
-    advance(count: number) {
+    advance(count: number, capturePrevious = false) {
+      let previous: Snapshot | undefined;
       if (!Number.isSafeInteger(count) || count < 0)
         throw new RangeError("Expected whole ticks");
       let ticks = 0;
       while (ticks < count && state.phase === "running") {
+        if (capturePrevious && ticks === count - 1) previous = copy(state);
         step();
         ticks++;
       }
-      return { ticks, reason: state.phase === "running" ? "budget" : "ended" };
+      return {
+        ticks,
+        previous,
+        reason: state.phase === "running" ? "budget" : "ended",
+      };
     },
     submit(input: Command) {
       const command = { ...input, boundary: state.tick, sequence: sequence++ };

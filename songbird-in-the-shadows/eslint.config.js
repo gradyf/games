@@ -1,3 +1,4 @@
+import globals from "globals";
 import ts from "typescript-eslint";
 export default [
   { ignores: ["dist*/", "test-results/", "playwright-report/"] },
@@ -18,15 +19,11 @@ export default [
       ],
       "no-restricted-globals": [
         "error",
-        "window",
-        "document",
-        "localStorage",
-        "navigator",
-        "performance",
+        ...Object.keys(globals.browser).filter(
+          (name) => !(name in globals.builtin),
+        ),
         "Date",
         "globalThis",
-        "self",
-        "sessionStorage",
       ],
       "no-restricted-syntax": [
         "error",
