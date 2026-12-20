@@ -5,6 +5,15 @@ const url = (port: number) =>
 test("production renders WebGL and exposes no controls for tests", async ({
   page,
 }) => {
+  const ink = new Map<string, string | undefined>();
+  const failed: string[] = [];
+  page.on("response", (r) => {
+    const name = /\/assets\/ink\/(\w+)\.svg$/.exec(new URL(r.url()).pathname);
+    // Preview answers unknown paths with index.html, so check the type too.
+    if (name)
+      ink.set(name[1], r.ok() ? r.headers()["content-type"] : "missing");
+    if (r.status() >= 400) failed.push(r.url());
+  });
   await page.goto(url(4173));
   await expect(page.locator("canvas")).toBeVisible();
   expect(
@@ -17,6 +26,14 @@ test("production renders WebGL and exposes no controls for tests", async ({
   expect(await page.evaluate(() => "songbird" in window)).toBe(false);
   await expect(page.locator("#health")).toHaveText("100 / 100");
   await expect(page.locator("#kills")).not.toHaveText("0", { timeout: 12000 });
+  // Sprites load from the deployed base path, and nothing 404s.
+  const svg = "image/svg+xml";
+  expect(Object.fromEntries(ink)).toEqual({
+    tower: svg,
+    enemy: svg,
+    bolt: svg,
+  });
+  expect(failed).toEqual([]);
 });
 test("paused Wave matches headless combat and shows both outcomes", async ({
   page,

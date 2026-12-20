@@ -27,7 +27,7 @@ This is a static Phaser 4.3.0 study. The numbers and ring spacing illustrate lay
 
 ## Phaser integration for #6
 
-The [five source SVGs](../../songbird/public/assets/ink/) are transparent and self-contained. Load once per game. Rasterise at the intrinsic dimensions, then scale sprites for display. Use one base path, even on GitHub Pages.
+The [five source SVGs](../../songbird-in-the-shadows/public/assets/ink/) are transparent and self-contained. Load once per game. Rasterise at the intrinsic dimensions, then scale sprites for display. Use one base path, even on GitHub Pages.
 
 ```ts
 // Scene.preload, with the loader's default empty base URL

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { driver, observe } from "./app";
-import { battlefield } from "./game/field";
+import { battlefield, preloadInk } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
 const app = driver(
   testing ? 6 : crypto.getRandomValues(new Uint32Array(1))[0],
@@ -53,5 +53,10 @@ new Phaser.Game({
   parent: "field",
   transparent: true,
   scale: { mode: Phaser.Scale.RESIZE },
-  scene: { create },
+  scene: {
+    preload(this: Phaser.Scene) {
+      preloadInk(this);
+    },
+    create,
+  },
 });

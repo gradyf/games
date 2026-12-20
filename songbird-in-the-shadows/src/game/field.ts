@@ -3,7 +3,14 @@ import { range, type Snapshot } from "../app";
 
 const gold = 0xffd48a,
   teal = 0x6edfcc,
-  red = 0xff6c67;
+  wounded = 0xffd9b0;
+const sprites = ["tower", "enemy", "bolt"] as const;
+
+// Champion and shield overlays wait for #21 and #23.
+export function preloadInk(scene: Phaser.Scene) {
+  for (const key of sprites)
+    scene.load.svg(key, `${import.meta.env.BASE_URL}assets/ink/${key}.svg`);
+}
 function point(degrees: number, r: number) {
   const a = (degrees * Math.PI) / 180;
   return { x: r * Math.cos(a), y: r * Math.sin(a) };
@@ -11,12 +18,10 @@ function point(degrees: number, r: number) {
 
 export function battlefield(scene: Phaser.Scene) {
   const grid = scene.add.graphics();
-  const units = scene.add.graphics();
   function layout() {
     const { width, height } = scene.scale;
     const scale = Math.min(width, height) / 574;
-    for (const g of [grid, units])
-      g.setPosition(width / 2, height / 2).setScale(scale);
+    grid.setPosition(width / 2, height / 2).setScale(scale);
     grid.clear();
     const w = width / (2 * scale),
       h = height / (2 * scale);
@@ -47,53 +52,60 @@ export function battlefield(scene: Phaser.Scene) {
   }
   layout();
   scene.scale.on("resize", layout);
+  const units = scene.add.container();
+  const tower = scene.add.image(0, 0, "tower").setDisplaySize(96, 96);
+  const bolt = scene.add.image(0, 0, "bolt").setDisplaySize(24, 8);
+  const impact = scene.add.graphics();
+  const moths = new Map<number, Phaser.GameObjects.Image>();
+  units.add([tower, bolt, impact]);
   let beam: { x: number; y: number; tick: number } | undefined;
   return {
     shot(enemy: Snapshot["enemies"][number], tick: number) {
       beam = { ...point(enemy.angle, enemy.distance), tick };
     },
     draw(previous: Snapshot, state: Snapshot, alpha: number) {
-      const g = units.clear();
+      const { width, height } = scene.scale;
+      units
+        .setPosition(width / 2, height / 2)
+        .setScale(Math.min(width, height) / 574);
+      // Reconcile by entity ID: one sprite per living Enemy, none left over.
+      const living = new Set(state.enemies.map((e) => e.id));
+      for (const [id, moth] of moths)
+        if (!living.has(id)) {
+          moth.destroy();
+          moths.delete(id);
+        }
       for (const e of state.enemies) {
+        let moth = moths.get(e.id);
+        if (!moth) {
+          moth = scene.add.image(0, 0, "enemy").setDisplaySize(32, 32);
+          units.addAt(moth, 0);
+          moths.set(e.id, moth);
+        }
         const old = previous.enemies.find((v) => v.id === e.id) ?? e;
         const { x, y } = point(
           e.angle,
           old.distance + (e.distance - old.distance) * alpha,
         );
-        g.fillStyle(red, 0.09).fillCircle(x, y, 19);
-        g.save()
-          .translateCanvas(x, y)
-          .rotateCanvas((e.angle * Math.PI) / 180);
-        g.fillStyle(e.hp === 2 ? red : gold).fillTriangle(
-          -13,
-          0,
-          9,
-          -10,
-          9,
-          10,
-        );
-        g.fillStyle(0x501f38).fillTriangle(0, 0, 10, -5, 10, 5);
-        g.restore();
+        // The moth faces +X; point it inward at the Tower.
+        moth
+          .setPosition(x, y)
+          .setRotation(((e.angle + 180) * Math.PI) / 180)
+          .setTint(e.hp === 2 ? 0xffffff : wounded);
       }
-      if (beam && state.tick >= beam.tick && state.tick - beam.tick < 4) {
-        g.lineStyle(7, gold, 0.25).lineBetween(0, 0, beam.x, beam.y);
-        g.lineStyle(2, 0xfff5cc).lineBetween(0, 0, beam.x, beam.y);
-        g.lineStyle(2, gold).strokeCircle(
-          beam.x,
-          beam.y,
-          6 + (state.tick - beam.tick) * 4,
-        );
+      impact.clear();
+      const age = beam ? state.tick - beam.tick + alpha : Infinity;
+      bolt.setVisible(!!beam && age >= 0 && age < 2);
+      if (beam && bolt.visible) {
+        const t = age / 2;
+        bolt
+          .setPosition(beam.x * t, beam.y * t)
+          .setRotation(Math.atan2(beam.y, beam.x));
       }
-      g.fillStyle(gold, 0.08).fillCircle(0, 0, 43);
-      g.fillStyle(0x112239).fillCircle(0, 0, 30);
-      g.lineStyle(2, gold).strokeCircle(0, 0, 30);
-      for (let a = 0; a < 360; a += 45) {
-        const p = point(a, a % 90 ? 20 : 37),
-          q = point(a - 45, 11),
-          r = point(a + 45, 11);
-        g.fillStyle(gold).fillTriangle(p.x, p.y, q.x, q.y, r.x, r.y);
-      }
-      g.fillStyle(0xfffbe1).fillCircle(0, 0, 8);
+      if (beam && age >= 2 && age < 4)
+        impact
+          .lineStyle(2, gold, 1 - (age - 2) / 2)
+          .strokeCircle(beam.x, beam.y, 6 + (age - 2) * 6);
     },
   };
 }
