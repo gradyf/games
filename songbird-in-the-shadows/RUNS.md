@@ -14,6 +14,12 @@ Between Runs, +2 max health and +2 range each cost 10, 20, 30, … Essence on
 independent tracks. These small steps let most first losses buy an upgrade
 while keeping Gold purchases larger. On the next Run the Tower starts at
 full upgraded health and range. Gold, Shop upgrades and Shop prices reset.
+
+Game speed starts at 1× on page load. The speed button cycles through all
+unlocked speeds. Saves from versions 1–3 start with 1× and 2×. Between Runs,
+3× costs 10 Essence and 4× costs another 20. At every speed a tick lasts
+50 ms of game time. Only the number of ticks per real second changes.
+
 Tune rewards and permanent offers in `src/sim/index.ts`. Check the unupgraded
 baseline with `npm run balance`. It samples 300 seeds without player input.
 
@@ -28,7 +34,7 @@ Reload starts a fresh Run. No offline credit or interrupted combat is restored.
 `songbird:progress` holds an envelope like
 
 ```json
-{"version":3,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0,"highestTier":2}}
+{"version":4,"revision":21,"meta":{"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3}}
 ```
 
 The two stats count purchases. Version 2 saves start at Tier 1.

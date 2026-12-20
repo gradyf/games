@@ -7,6 +7,7 @@ const rich = (collection: CardId[] = []): Meta => ({
   essence: 100,
   maxHealth: 0,
   range: 0,
+  maxSpeed: 2,
   collection,
 });
 

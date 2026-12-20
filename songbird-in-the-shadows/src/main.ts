@@ -123,15 +123,17 @@ const upgrades = permanentStats.map((stat) => {
   button.onclick = () => app.upgrade(stat);
   get("#upgrades").append(button);
   return ({ meta }: Snapshot) => {
-    const price = upgradePrice(meta[stat]);
-    button.textContent =
-      "Permanent " +
-      labels[stat].toLowerCase() +
-      " +" +
-      upgradeStep +
-      " · " +
-      price +
-      " Essence";
+    const price = upgradePrice(meta, stat);
+    if (price === undefined) {
+      button.textContent = `${meta.maxSpeed}× game speed unlocked`;
+      button.disabled = true;
+      return;
+    }
+    const title =
+      stat === "maxSpeed"
+        ? `Unlock ${meta.maxSpeed + 1}× game speed`
+        : `Permanent ${labels[stat].toLowerCase()} +${upgradeStep}`;
+    button.textContent = `${title} · ${price} Essence`;
     button.disabled = meta.essence < price;
   };
 });

@@ -69,7 +69,7 @@ export function startDriver(
   function present(type: "pause" | "speed" | "catch-up") {
     const sequence = presentationSequence++;
     if (type === "pause") paused = !paused;
-    if (type === "speed") speed = speed === 1 ? 2 : 1;
+    if (type === "speed") speed = speed < current.meta.maxSpeed ? speed + 1 : 1;
     if (type === "catch-up") catchingUp = !catchingUp;
     const control = {
       sequence,

@@ -330,6 +330,7 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
     essence: 0,
     maxHealth: 0,
     range: 0,
+    maxSpeed: 2,
     collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
   };
   await page.goto(url(4174));
@@ -337,7 +338,7 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
     (meta) =>
       localStorage.setItem(
         "songbird:progress",
-        JSON.stringify({ version: 4, revision: 1, meta }),
+        JSON.stringify({ version: 5, revision: 1, meta }),
       ),
     meta,
   );
@@ -377,6 +378,7 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
     essence: 0,
     maxHealth: 0,
     range: 0,
+    maxSpeed: 2,
     collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
   };
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
@@ -385,7 +387,7 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
     (meta) =>
       localStorage.setItem(
         "songbird:progress",
-        JSON.stringify({ version: 4, revision: 1, meta }),
+        JSON.stringify({ version: 5, revision: 1, meta }),
       ),
     meta,
   );
@@ -411,4 +413,64 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
   await page.clock.runFor(96);
   const tick = await page.evaluate(() => window.songbird.snapshot().tick);
   expect(tick - draftTick).toBeLessThanOrEqual(3);
+});
+
+test("buy faster speeds between Runs and cycle through saved speeds after reload", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto(url(4174));
+  const ready = () => page.waitForFunction(() => !!window.songbird);
+  await ready();
+  const finish = () => page.evaluate(() => window.songbird.advance(20000));
+  const start = page.getByRole("button", { name: "Start new Run" });
+  const speed = page.getByRole("button", { name: "Change speed" });
+  await finish();
+  await page
+    .getByRole("button", { name: "Unlock 3× game speed · 10 Essence" })
+    .click();
+  const four = page.getByRole("button", {
+    name: "Unlock 4× game speed · 20 Essence",
+  });
+  await expect(four).toBeDisabled();
+  await start.click();
+  await speed.click();
+  await speed.click();
+  await expect(speed).toHaveText("3×");
+  await finish();
+  await four.click();
+  await expect(page.locator("#essence")).toHaveText("19");
+  await page.reload();
+  await start.click();
+  await ready();
+  await page.clock.pauseAt(
+    new Date(await page.evaluate(() => Date.now() + 1000)),
+  );
+  const expected = create(
+    5,
+    {
+      highestTier: 2,
+      essence: 19,
+      maxHealth: 0,
+      range: 0,
+      maxSpeed: 4,
+      collection: [],
+    },
+    2,
+  );
+  for (const value of [2, 3, 4, 1]) {
+    await speed.dispatchEvent("click");
+    await expect(speed).toHaveText(value + "×");
+    await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+    await page.clock.fastForward(1000);
+    await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
+    await page.clock.runFor(48);
+    expected.advance(20 * value);
+    expect(await page.evaluate(() => window.songbird.drainEvents())).toEqual(
+      expected.drainEvents(),
+    );
+    expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
+      expected.snapshot(),
+    );
+  }
 });

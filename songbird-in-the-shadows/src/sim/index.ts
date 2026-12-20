@@ -50,15 +50,20 @@ export type Event = { tick: number } & (
 );
 export type Meta = {
   highestTier: number;
+  maxSpeed: number;
   essence: number;
   maxHealth: number;
   range: number;
   collection: CardId[];
 };
-export const permanentStats = ["maxHealth", "range"] as const;
+export const baseMaxSpeed = 2;
+export const speedCap = 4;
+export const permanentStats = ["maxHealth", "range", "maxSpeed"] as const;
 export type PermanentStat = (typeof permanentStats)[number];
 export const upgradeStep = 2;
-export function upgradePrice(level: number) {
+export function upgradePrice(meta: Meta, stat: PermanentStat) {
+  if (stat === "maxSpeed" && meta.maxSpeed >= speedCap) return undefined;
+  const level = stat === "maxSpeed" ? meta.maxSpeed - baseMaxSpeed : meta[stat];
   return 10 * (level + 1);
 }
 function unlocked(meta: Meta, tier: number) {
@@ -123,6 +128,7 @@ export function create(
   seed: number,
   meta: Meta = {
     highestTier: 1,
+    maxSpeed: baseMaxSpeed,
     essence: 0,
     maxHealth: 0,
     range: 0,
@@ -228,8 +234,8 @@ export function restore(save: Save) {
       between() &&
       permanentStats.includes(command.stat)
     ) {
-      const price = upgradePrice(state.meta[command.stat]);
-      if (state.meta.essence >= price) {
+      const price = upgradePrice(state.meta, command.stat);
+      if (price !== undefined && state.meta.essence >= price) {
         state.meta.essence -= price;
         state.meta[command.stat]++;
         events.push({
