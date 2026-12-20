@@ -252,6 +252,7 @@ test("win, choose Tier 2 and return to Tier 1 after reloading", async ({
   await finish();
   await expect(page.getByText("Run won")).toBeVisible();
   const tier = page.getByLabel("Run Tier");
+  await expect(page.locator("#card-shop")).toBeHidden();
   await tier.fill("2");
   await start.click();
   await expect(page.locator("#current-tier")).toHaveText("Tier 2");
@@ -619,6 +620,7 @@ test("Tier selection previews rewards and a Boss bonus spends surplus Gold", asy
   );
   await page.reload();
   const tier = page.getByLabel("Run Tier");
+  await expect(page.locator("#card-shop")).toBeHidden();
   await expect(page.locator("#payout")).toContainText("35 Essence");
   await tier.fill("1");
   await expect(page.locator("#payout")).toContainText("30 Essence");

@@ -563,6 +563,7 @@ header .count strong {
   font-size: 15px;
   line-height: 1.5;
 }
+.cards[hidden],
 #abilities[hidden] {
   display: none;
 }
