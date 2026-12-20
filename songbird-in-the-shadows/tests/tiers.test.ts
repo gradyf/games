@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { create } from "../src/sim";
 
 test("only wins unlock the next Tier, and locked Tiers cannot start", () => {
-  const game = create(5);
+  const game = create(6);
   game.advance(20000);
   expect(game.snapshot().meta.highestTier).toBe(1);
   game.submit({ type: "restart", tier: 2 });

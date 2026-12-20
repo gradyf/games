@@ -58,7 +58,7 @@ test("batched playback reports each Wave clear before victory", () => {
 });
 
 test("a breached Tower loses exactly once", () => {
-  const game = create(5);
+  const game = create(6);
   game.advance(20000);
   expect(game.snapshot()).toMatchObject({ phase: "lost", health: 0 });
   expectEnded(game, "lost");

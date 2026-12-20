@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { create } from "../src/sim";
 
 test.each([
-  [5, 19],
+  [6, 19],
   [1, 30],
 ])(
   "seed %i banks cleared Waves and pays the win bonus once",

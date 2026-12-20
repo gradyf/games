@@ -14,6 +14,7 @@ import { openProgress } from "./progress";
 import {
   startDriver,
   observe,
+  testSeed,
   totalWaves,
   targetingPriorities,
   type TargetingPriority,
@@ -58,7 +59,7 @@ if (highest > 1) {
   get(".controls").inert = false;
 }
 const app = startDriver(
-  testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
+  testing ? testSeed : crypto.getRandomValues(new Uint32Array(1))[0],
   testing,
   progressStore,
   tier.valueAsNumber,

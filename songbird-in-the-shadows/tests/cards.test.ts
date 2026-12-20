@@ -41,7 +41,7 @@ test("the Collection survives a reload", () => {
     getItem: (k: string) => data.get(k) ?? null,
     setItem: (k: string, v: string) => data.set(k, v),
   };
-  const app = driver(5, true, storage);
+  const app = driver(6, true, storage);
   app.advance(20000);
   app.buyCard("damageBoost");
   expect(driver(1, true, storage).snapshot().meta).toMatchObject({
@@ -174,12 +174,12 @@ test("Frost aura halves the speed of Enemies close to the Tower", () => {
 });
 
 test("Critical rhythm makes every fourth shot deal triple damage", () => {
-  // Tier 2 Enemies have 3 health, so a shot into a fresh one shows the full triple.
+  // Fresh Tier 2 Enemies have at least 3 HP after the first Draft.
   const game = create(5, { ...rich(["critical"]), highestTier: 2 }, 2);
   game.advance(20000);
   game.submit({ type: "pick", card: "critical" });
   game.drainEvents();
-  game.advance(600);
+  game.advance(1000);
   const shots = game.drainEvents().filter((e) => e.type === "shot");
   const first = game.snapshot().shots - shots.length + 1;
   shots.forEach((shot, i) => {

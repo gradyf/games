@@ -21,7 +21,44 @@ unlocked speeds. Saves from versions 1–3 start with 1× and 2×. Between Runs,
 50 ms of game time. Only the number of ticks per real second changes.
 
 Tune rewards and permanent offers in `src/sim/index.ts`. Check the unupgraded
-baseline with `npm run balance`. It samples 300 seeds without player input.
+Tier 1 baseline and the strategy comparison with `npm run balance`.
+
+## Combat balance
+
+The original report measures unattended Tier 1 play. The comparison runs
+seeds 1–300 on Tiers 1–4 with nearest targeting, no Cards (so no Drafts)
+and no permanent upgrades on Tier 1. Higher Tiers start with one permanent
+health and range purchase each. Use `SEEDS=30 npm run balance` for a quick check.
+
+Each plan checks the next purchase once per game second. It buys at most
+one item, in order, as soon as Gold permits. See `scripts/combat.test.ts`
+for the exact ordering.
+
+| Plan | Shop policy |
+| --- | --- |
+| idle | No purchases |
+| damage | Stop at Tier + 1 damage, the opening threshold for a single hit |
+| allDamage | Keep buying damage. Seven purchases cost 381 Gold and the eighth alone costs 384, beyond the remaining Gold from 480 Enemies |
+| volley | Start at the opening threshold, then prioritize attack speed and range with two more damage purchases |
+| sustain | Start at the opening threshold, then mix regeneration and health with attack speed, range and one more damage purchase |
+
+Wins and Waves reached are counts. The two percentages use winners only
+and count any breach from Wave 3 or Wave 11 onward, even if healed. HP
+is the median lowest health reached per Run. Gold and duration are medians
+across wins and losses. Boss seconds measure median spawn-to-kill time
+among kills only. A dash means no observations. Essence per minute divides
+total earned by total time at 1×, excluding menus and pauses. The detailed
+rows give raw counts by Wave. Compare breaches with the number reaching
+that Wave so early losses do not look like safer late Waves.
+
+Tier 1 keeps the first 15 Waves unchanged. The final five Waves
+mix fragile and tougher Enemies and add 3.5 units/s. The Boss has 75 HP
+and moves at 3.8 units/s to give an unupgraded Tower time to fire.
+On higher Tiers, each five-Wave block adds 6 units/s after the opening
+block, including for the dart that starts at 54 units/s. Half the spawn
+positions gain 0, 1, 3 and 7 HP over the base Tier + 1 HP across those
+blocks. The Boss replaces one of those positions, has 44 × (Tier + 1) HP
+and moves at 7 units/s.
 
 ## Durable progress
 
@@ -41,8 +78,7 @@ The two stats count purchases. Version 2 saves start at Tier 1.
 Winning unlocks the next Tier in the final reward write. Replaying a lower
 Tier never reduces the highest unlock. Once Tier 2 is available, reload
 offers a choice before starting combat. New Run records include `tier`.
-Ordinary Enemies have Tier + 1 HP and the Boss has six times that amount.
-From Tier 2, one Enemy per group is a violet dart moving at 54 units/s. Version 1 is an Essence-only migration fixture.
+Version 1 is an Essence-only migration fixture.
 Add each next migration in sequence before validation. Test old and future
 versions. The last valid primary goes to `songbird:progress:backup` before
 replacement. A damaged primary falls back to this copy. Newer versions and
