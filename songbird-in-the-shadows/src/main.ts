@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { driver, observe, totalWaves } from "./app";
+import { driver, observe, totalWaves, type Stat, type Snapshot } from "./app";
 import { battlefield, preloadInk } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
 const app = driver(
@@ -8,6 +8,34 @@ const app = driver(
 );
 const get = (selector: string) =>
   document.querySelector<HTMLElement>(selector)!;
+const labels: Record<Stat, string> = {
+  damage: "Damage",
+  attackSpeed: "Attack speed",
+  range: "Range",
+  maxHealth: "Max health",
+  regeneration: "Regeneration",
+};
+const offers = (Object.keys(labels) as Stat[]).map((stat) => {
+  const button = document.createElement("button");
+  const detail = document.createElement("span");
+  const cost = document.createElement("b");
+  button.append(labels[stat], cost, detail);
+  button.disabled = true;
+  button.onclick = () => app.buy(stat);
+  get("aside").append(button);
+  function format(value: number) {
+    if (stat === "attackSpeed") return value.toFixed(2) + " /s";
+    if (stat === "regeneration") return value.toFixed(1) + " HP/s";
+    return String(value);
+  }
+  return (state: Snapshot, catchingUp: boolean) => {
+    const { value, price, step } = state.shop[stat];
+    button.disabled =
+      catchingUp || state.phase !== "running" || state.gold < price;
+    cost.textContent = price + " Gold";
+    detail.textContent = format(value) + " → " + format(value + step);
+  };
+});
 const pause = get("#pause");
 pause.onclick = () => {
   const stopped = app.pause();
@@ -43,7 +71,11 @@ function create(this: Phaser.Scene) {
       get(".wave span").textContent = waveName;
       get(".wave strong").textContent = progress;
       get("section small").textContent = waveName + " " + progress;
-      get("#health").textContent = current.health + " / 100";
+      get("#gold").textContent = String(current.gold);
+      for (const update of offers) update(current, catchingUp);
+      const max = current.shop.maxHealth.value;
+      get("#health").textContent = current.health + " / " + max;
+      document.querySelector("progress")!.max = max;
       document.querySelector("progress")!.value = current.health;
       get("#kills").textContent = String(current.kills);
       get("section").hidden = current.phase === "running";

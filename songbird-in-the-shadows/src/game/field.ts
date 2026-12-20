@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { range, type Snapshot } from "../app";
+import { range as initialRange, type Snapshot } from "../app";
 
 const gold = 0xffd48a,
   teal = 0x6edfcc,
@@ -18,6 +18,7 @@ function point(degrees: number, r: number) {
 
 export function battlefield(scene: Phaser.Scene) {
   const grid = scene.add.graphics();
+  let range = initialRange;
   function layout() {
     const { width, height } = scene.scale;
     const scale = Math.min(width, height) / 574;
@@ -64,6 +65,10 @@ export function battlefield(scene: Phaser.Scene) {
       beam = { ...point(enemy.angle, enemy.distance), tick };
     },
     draw(previous: Snapshot, state: Snapshot, alpha: number) {
+      if (range !== state.shop.range.value) {
+        range = state.shop.range.value;
+        layout();
+      }
       const { width, height } = scene.scale;
       units
         .setPosition(width / 2, height / 2)
