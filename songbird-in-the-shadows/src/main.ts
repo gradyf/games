@@ -1,5 +1,13 @@
 import Phaser from "phaser";
-import { driver, observe, totalWaves, type Stat, type Snapshot } from "./app";
+import {
+  driver,
+  observe,
+  priorities,
+  totalWaves,
+  type Priority,
+  type Stat,
+  type Snapshot,
+} from "./app";
 import { battlefield, preloadInk } from "./game/field";
 const testing = import.meta.env.MODE === "e2e";
 const app = driver(
@@ -22,7 +30,7 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
   button.append(labels[stat], cost, detail);
   button.disabled = true;
   button.onclick = () => app.buy(stat);
-  get("aside").append(button);
+  get("#targeting").before(button);
   function format(value: number) {
     if (stat === "attackSpeed") return value.toFixed(2) + " /s";
     if (stat === "regeneration") return value.toFixed(1) + " HP/s";
@@ -36,6 +44,26 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
     detail.textContent = format(value) + " → " + format(value + step);
   };
 });
+const targeting = get("#targeting");
+const choices = new Map<Priority, HTMLInputElement>();
+for (const priority of priorities) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = "targeting";
+  input.value = priority;
+  input.onchange = () => app.target(priority);
+  label.append(input, priority[0].toUpperCase() + priority.slice(1));
+  targeting.append(label);
+  choices.set(priority, input);
+}
+function showTargeting(state: Snapshot, catchingUp: boolean) {
+  for (const [priority, input] of choices) {
+    // Mirror the simulation, so a rejected change snaps back.
+    input.checked = priority === state.targeting;
+    input.disabled = catchingUp || state.phase !== "running";
+  }
+}
 const pause = get("#pause");
 pause.onclick = () => {
   const stopped = app.pause();
@@ -73,6 +101,7 @@ function create(this: Phaser.Scene) {
       get("section small").textContent = waveName + " " + progress;
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
+      showTargeting(current, catchingUp);
       const max = current.shop.maxHealth.value;
       get("#health").textContent = current.health + " / " + max;
       document.querySelector("progress")!.max = max;

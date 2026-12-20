@@ -1,6 +1,6 @@
-import { create, tickMs, type Snapshot, type Stat } from "./sim";
-export type { Snapshot, Stat };
-export { range, totalWaves } from "./sim";
+import { create, tickMs, type Priority, type Snapshot, type Stat } from "./sim";
+export type { Priority, Snapshot, Stat };
+export { priorities, range, totalWaves } from "./sim";
 
 export function driver(seed: number, paused: boolean) {
   const game = create(seed);
@@ -72,6 +72,10 @@ export function driver(seed: number, paused: boolean) {
       // Resolve ticks due before this click, including time spent hidden.
       if (!catchingUp && !frame().catchingUp)
         game.submit({ type: "buy", stat });
+    },
+    target(priority: Priority) {
+      if (!catchingUp && !frame().catchingUp)
+        game.submit({ type: "target", priority });
     },
     restart() {
       game.submit({ type: "restart" });

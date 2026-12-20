@@ -6,6 +6,8 @@ const groupSize = 8;
 const groupIntervalSeconds = 7;
 const waveSize = groupSize * 3;
 export const range = 185;
+export const priorities = ["nearest", "strongest", "fastest"] as const;
+export type Priority = (typeof priorities)[number];
 type Enemy = {
   id: number;
   angle: number;
@@ -19,11 +21,15 @@ type Event = { tick: number } & (
   | { type: "shot" | "breach" | "kill"; id: number }
   | { type: "waveCleared"; wave: number }
   | { type: "won" | "lost" }
-  | { type: "restart" | "purchase" | "rejected"; command: Stamped }
+  | {
+      type: "restart" | "purchase" | "targeted" | "rejected";
+      command: Stamped;
+    }
 );
-function initial(seed: number) {
+function initial(seed: number, targeting: Priority = "nearest") {
   return {
     seed,
+    targeting,
     random: seeder(seed, 1),
     tick: 0,
     phase: "running" as "running" | "won" | "lost",
@@ -47,7 +53,10 @@ function initial(seed: number) {
 }
 export type Snapshot = ReturnType<typeof initial>;
 export type Stat = keyof Snapshot["shop"];
-type Command = { type: "restart" } | { type: "buy"; stat: Stat };
+type Command =
+  | { type: "restart" }
+  | { type: "buy"; stat: Stat }
+  | { type: "target"; priority: Priority };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
   state: Snapshot;
@@ -88,12 +97,22 @@ export function restore(save: Save) {
         return;
       }
     }
+    if (
+      command.type === "target" &&
+      state.phase === "running" &&
+      priorities.includes(command.priority)
+    ) {
+      state.targeting = command.priority;
+      events.push({ type: "targeted", tick: state.tick, command });
+      return;
+    }
     if (command.type !== "restart" || state.phase === "running") {
       events.push({ type: "rejected", tick: state.tick, command });
       return;
     }
     events.push({ type: "restart", tick: state.tick, command });
-    state = initial(next(seeds) * 4294967296);
+    // Targeting Priority is the player's setting, so it carries into the next Run.
+    state = initial(next(seeds) * 4294967296, state.targeting);
     sequence = 0;
   }
   function step() {
@@ -130,14 +149,23 @@ export function restore(save: Save) {
         events.push({ type: "spawn", tick, id, angle, speed });
       }
     }
+    // Higher is preferred; ties fall to the nearer Enemy, then the lower id.
+    const preference = {
+      nearest: () => 0,
+      strongest: (e: Enemy) => e.hp,
+      fastest: (e: Enemy) => e.speed,
+    }[state.targeting];
     let target: Enemy | undefined;
     for (const enemy of enemies) {
       enemy.distance -= (enemy.speed * tickMs) / 1000;
+      if (enemy.distance > state.shop.range.value) continue;
+      const lead = target ? preference(enemy) - preference(target) : 1;
       if (
-        enemy.distance <= state.shop.range.value &&
-        (!target ||
-          enemy.distance < target.distance ||
-          (enemy.distance === target.distance && enemy.id < target.id))
+        !target ||
+        lead > 0 ||
+        (lead === 0 &&
+          (enemy.distance < target.distance ||
+            (enemy.distance === target.distance && enemy.id < target.id)))
       )
         target = enemy;
     }

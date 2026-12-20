@@ -152,3 +152,36 @@ test("a purchase cannot affect ticks due before the click", async ({
   );
   expect(purchases).toMatchObject([{ tick: 131 }]);
 });
+
+test("Targeting Priority steers the Tower and carries into the next Run", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const targeting = page.getByRole("group", { name: "Targeting Priority" });
+  const strongest = targeting.getByRole("radio", { name: "Strongest" });
+  await expect(targeting.getByRole("radio", { name: "Nearest" })).toBeChecked();
+  await targeting.locator("label", { hasText: "Strongest" }).click();
+  await expect(strongest).toBeChecked();
+  const expected = create(5);
+  expected.submit({ type: "target", priority: "strongest" });
+  expected.advance(400);
+  const nearest = create(5);
+  nearest.advance(400);
+  const actual = await page.evaluate(() => {
+    window.songbird.advance(400);
+    return [window.songbird.snapshot(), window.songbird.drainEvents()];
+  });
+  expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+  const shots = (events: { type: string }[]) =>
+    events.filter((e) => e.type === "shot");
+  // The setting really changed which Enemies were hit.
+  expect(shots(actual[1] as { type: string }[])).not.toEqual(
+    shots(nearest.drainEvents()),
+  );
+  await page.evaluate(() => window.songbird.advance(20000));
+  await expect(strongest).toBeDisabled();
+  await page.getByText("Start new Run").click();
+  await expect(strongest).toBeChecked();
+  await expect(strongest).toBeEnabled();
+});
