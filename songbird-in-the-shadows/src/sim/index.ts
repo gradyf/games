@@ -1,14 +1,5 @@
 import { seeder, next } from "./random";
-import {
-  cards,
-  criticalEvery,
-  draftEvery,
-  draftSize,
-  frostFactor,
-  frostRadius,
-  isCard,
-  type CardId,
-} from "./cards";
+import { cards, draftEvery, draftSize, isCard, type CardId } from "./cards";
 export * from "./cards";
 
 export const tickMs = 50;
@@ -82,7 +73,7 @@ function initial(seed: number, meta: Meta, tier: number) {
     meta,
     earned: 0,
     random: seeder(seed, 1),
-    drafts: seeder(seed, 3),
+    draftStream: seeder(seed, 3),
     deck: [...meta.collection],
     draft: [] as CardId[],
     cards: [] as CardId[],
@@ -166,7 +157,7 @@ export function restore(save: Save) {
     );
     const offer: CardId[] = [];
     while (offer.length < draftSize && eligible.length) {
-      const index = Math.floor(next(state.drafts) * eligible.length);
+      const index = Math.floor(next(state.draftStream) * eligible.length);
       offer.push(...eligible.splice(index, 1));
     }
     if (!offer.length) return;
@@ -323,9 +314,9 @@ export function restore(save: Save) {
     }
     const has = (id: CardId) => state.cards.includes(id);
     for (const enemy of enemies) {
-      const slowed = has("frostAura") && enemy.distance <= frostRadius;
-      enemy.distance -=
-        (enemy.speed * (slowed ? frostFactor : 1) * tickMs) / 1000;
+      const { radius, factor } = cards.frostAura;
+      const slowed = has("frostAura") && enemy.distance <= radius;
+      enemy.distance -= (enemy.speed * (slowed ? factor : 1) * tickMs) / 1000;
     }
     // Higher is preferred; ties fall to the nearer Enemy, then the lower id.
     const preference = {
@@ -358,10 +349,11 @@ export function restore(save: Save) {
     if (target && state.cooldown <= 0) {
       state.cooldown += 1000;
       state.shots++;
-      const critical =
-        has("critical") && state.shots % criticalEvery === 0 ? 3 : 1;
+      const { every, multiplier } = cards.critical;
+      const boost =
+        has("critical") && state.shots % every === 0 ? multiplier : 1;
       const hit = (enemy: Enemy) => {
-        const damage = Math.min(enemy.hp, state.shop.damage.value * critical);
+        const damage = Math.min(enemy.hp, state.shop.damage.value * boost);
         enemy.hp -= damage;
         events.push({
           type: "shot",

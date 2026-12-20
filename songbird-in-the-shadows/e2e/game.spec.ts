@@ -368,3 +368,47 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
     "4 → 5",
   );
 });
+
+test("a Draft stops catch-up and picking does not release the backlog", async ({
+  page,
+}) => {
+  const meta = {
+    highestTier: 1,
+    essence: 0,
+    maxHealth: 0,
+    range: 0,
+    collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
+  };
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 4, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  const expected = create(5, meta);
+  const draftTick = expected.advance(20000).ticks;
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  // Owe twice the ticks needed to reach the Draft, as if the tab had been hidden.
+  await page.clock.fastForward(draftTick * 2 * 50);
+  await page.clock.runFor(2000);
+  await expect(page.getByText("Keep one Card")).toBeVisible();
+  expect(await page.evaluate(() => window.songbird.snapshot())).toMatchObject({
+    phase: "draft",
+    tick: draftTick,
+  });
+  await expect(page.locator("#catchup")).toBeHidden();
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Quick string/ })
+    .click();
+  await page.clock.runFor(96);
+  const tick = await page.evaluate(() => window.songbird.snapshot().tick);
+  expect(tick - draftTick).toBeLessThanOrEqual(3);
+});

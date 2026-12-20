@@ -98,7 +98,14 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
     if (
       run.summary.tick - checkpoint >= 100 ||
       events.some((e) =>
-        ["purchase", "rejected", "waveCleared", "won", "lost"].includes(e.type),
+        [
+          "purchase",
+          "rejected",
+          "waveCleared",
+          "picked",
+          "won",
+          "lost",
+        ].includes(e.type),
       )
     )
       save();

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { create, type CardId, type Meta } from "../src/sim";
+import { create, restore, type CardId, type Meta } from "../src/sim";
 import { driver } from "../src/app";
 
 const rich = (collection: CardId[] = []): Meta => ({
@@ -101,9 +101,9 @@ test("a fixed seed draws the same Draft", () => {
     game.advance(20000);
     return game.snapshot().draft;
   };
-  expect(offer(5)).toEqual(offer(5));
-  expect(offer(5)).toHaveLength(3);
-  expect(new Set(offer(5)).size).toBe(3);
+  // Pins the Draft stream: a change here breaks recorded replays.
+  expect(offer(5)).toEqual(["critical", "healthBoost", "damageBoost"]);
+  expect(offer(1)).toEqual(offer(1));
 });
 
 test("an Effect taken in a Run is not offered again in that Run, but Boosts are", () => {
@@ -187,4 +187,35 @@ test("Critical rhythm makes every fourth shot deal triple damage", () => {
     expect(shot.damage).toBe(Math.min(before, triple ? 3 : 1));
   });
   expect(shots.filter((s) => s.damage === 3).length).toBeGreaterThan(5);
+});
+
+test("a Run with a manual Draft choice replays across batches and a mid-Draft restore", () => {
+  const deck = rich(["piercing", "frostAura", "critical", "damageBoost"]);
+  const direct = create(7, deck);
+  while (direct.snapshot().phase === "running") direct.advance(1);
+  const draftTick = direct.snapshot().tick;
+  direct.submit({ type: "pick", card: "piercing" });
+  direct.submit({ type: "pick", card: "piercing" });
+  for (let i = 0; i < 500; i++) direct.advance(1);
+
+  const batched = create(7, deck);
+  batched.advance(37);
+  batched.advance(20000);
+  const resumed = restore(JSON.parse(JSON.stringify(batched.serialise())));
+  expect(resumed.snapshot()).toMatchObject({ phase: "draft", tick: draftTick });
+  resumed.submit({ type: "pick", card: "piercing" });
+  resumed.submit({ type: "pick", card: "piercing" });
+  resumed.advance(123);
+  resumed.advance(377);
+
+  expect(resumed.snapshot()).toEqual(direct.snapshot());
+  const events = resumed.drainEvents();
+  expect(events).toEqual(direct.drainEvents());
+  expect(
+    events.filter((e) => e.type === "picked" || e.type === "rejected"),
+  ).toMatchObject([
+    { type: "picked", card: "piercing", tick: draftTick },
+    // The first pick resumes the Run, so the duplicate waits for the next tick.
+    { type: "rejected", tick: draftTick + 1, command: { type: "pick" } },
+  ]);
 });

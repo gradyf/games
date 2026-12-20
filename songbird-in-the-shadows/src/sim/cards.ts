@@ -11,12 +11,16 @@ export const cards = {
     name: "Frost aura",
     text: "Enemies close to the Tower move at half speed.",
     price: 15,
+    radius: 110,
+    factor: 0.5,
   },
   critical: {
     kind: "effect",
     name: "Critical rhythm",
     text: "Every fourth shot deals triple damage.",
     price: 15,
+    every: 4,
+    multiplier: 3,
   },
   damageBoost: {
     kind: "boost",
@@ -56,9 +60,5 @@ export const cardIds = Object.keys(cards) as CardId[];
 export function isCard(id: unknown): id is CardId {
   return typeof id === "string" && Object.hasOwn(cards, id);
 }
-// Frost aura reaches this far from the Tower, and slows by this factor.
-export const frostRadius = 110;
-export const frostFactor = 0.5;
-export const criticalEvery = 4;
 export const draftEvery = 5;
 export const draftSize = 3;
