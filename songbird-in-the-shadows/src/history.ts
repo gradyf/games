@@ -44,6 +44,7 @@ function start(app: App, session: string) {
     version: 1,
     tickMs,
     seed: state.seed,
+    tier: state.tier,
     initial: { ...summary(state), ...app.presentation() },
     summary: summary(state),
     events: [] as (Entry & Status & { at: string })[],

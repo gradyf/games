@@ -182,6 +182,8 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
   await page.evaluate(() => window.songbird.advance(20000));
   await expect(page.locator("#earned")).toHaveText("30 Essence earned");
   await page.reload();
+  await page.getByLabel("Run Tier").fill("1");
+  await page.getByText("Start new Run").click();
   await page.waitForFunction(() => !!window.songbird);
   await page.evaluate(() => {
     localStorage.removeItem("songbird:progress");
@@ -232,4 +234,33 @@ test("only one open tab can bank rewards", async ({ page, context }) => {
   await second.close();
   await page.reload();
   await expect(page.locator("#essence")).toHaveText("1");
+});
+
+test("win, choose Tier 2 and return to Tier 1 after reloading", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const finish = () => page.evaluate(() => window.songbird.advance(20000));
+  const start = page.getByRole("button", { name: "Start new Run" });
+  await finish();
+  await start.click();
+  await finish();
+  await expect(page.getByText("Run won")).toBeVisible();
+  const tier = page.getByLabel("Run Tier");
+  await tier.fill("2");
+  await start.click();
+  await expect(page.locator("#current-tier")).toHaveText("Tier 2");
+  await page.evaluate(() => window.songbird.advance(1));
+  expect(
+    await page.evaluate(() =>
+      window.songbird.snapshot().enemies.some((e) => e.dart),
+    ),
+  ).toBe(true);
+  await page.reload();
+  await expect(tier).toHaveAttribute("max", "2");
+  await tier.fill("1");
+  await start.click();
+  await expect(page.locator("#current-tier")).toHaveText("Tier 1");
+  expect(await page.evaluate(() => window.songbird.snapshot().tier)).toBe(1);
 });

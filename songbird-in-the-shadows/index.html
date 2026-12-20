@@ -21,6 +21,7 @@
       <h1>Songbird <i>in the</i> Shadows</h1>
       <div class="count"><strong id="essence">0</strong> Essence</div>
       <button id="export">Export Run logs</button>
+      <span id="current-tier" class="count"></span>
       <div class="wave"><span>Wave</span> <strong>1 / 20</strong></div>
     </header>
     <main>
@@ -35,7 +36,18 @@
         <h2></h2>
         <p id="earned"></p>
         <div id="upgrades"></div>
-        <button id="restart">Start new Run</button>
+        <form id="start">
+          <div id="tiers" hidden>
+            <label
+              >Run Tier <input type="number" required min="1" value="1"
+            /></label>
+            <span id="unlocked"></span>
+            <p>
+              Tier 2 and above bring stronger Enemies and fast violet darts.
+            </p>
+          </div>
+          <button id="restart">Start new Run</button>
+        </form>
       </section>
     </main>
     <div role="alert">

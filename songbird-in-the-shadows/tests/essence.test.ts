@@ -25,7 +25,12 @@ test.each([
 );
 
 test("permanent upgrades cost more each time and only affect future Runs", () => {
-  const game = create(1, { essence: 10, maxHealth: 0, range: 0 });
+  const game = create(1, {
+    highestTier: 1,
+    essence: 10,
+    maxHealth: 0,
+    range: 0,
+  });
   const upgrade = { type: "upgrade", stat: "maxHealth" } as const;
   game.submit(upgrade);
   game.advance(20000);

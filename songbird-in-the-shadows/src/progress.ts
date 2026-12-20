@@ -5,7 +5,7 @@ export type ProgressStorage = Pick<Storage, "getItem" | "setItem"> & {
 };
 const key = "songbird:progress";
 const backup = key + ":backup";
-const version = 2;
+const version = 3;
 type Save = { revision: number; meta: Meta };
 
 function natural(value: unknown): value is number {
@@ -22,13 +22,19 @@ function decode(raw: string | null): Save | "newer" | undefined {
       data.meta = { essence: data.meta.essence, maxHealth: 0, range: 0 };
       data.version = 2;
     }
+    if (data.version === 2) {
+      data.meta.highestTier = 1;
+      data.version = 3;
+    }
     const { revision, meta } = data;
     if (
       data.version === version &&
       natural(revision) &&
       natural(meta?.essence) &&
       natural(meta.maxHealth) &&
-      natural(meta.range)
+      natural(meta.range) &&
+      natural(meta.highestTier) &&
+      meta.highestTier > 0
     )
       return { revision, meta };
   } catch {
