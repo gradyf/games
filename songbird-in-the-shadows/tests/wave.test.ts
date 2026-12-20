@@ -37,6 +37,22 @@ test("a Tower fires automatically and wins only after defeating the Boss Wave", 
   expectEnded(game, "won");
 });
 
+test("batched playback reports each Wave clear before victory", () => {
+  const game = create(1);
+  game.advance(20000);
+  const events = game.drainEvents();
+  const clears = events.filter((e) => e.type === "waveCleared");
+  expect(clears.map((e) => e.wave)).toEqual(
+    Array.from({ length: 20 }, (_, i) => i + 1),
+  );
+  expect(events.at(-2)).toEqual({
+    type: "waveCleared",
+    wave: 20,
+    tick: game.snapshot().tick,
+  });
+  expect(events.at(-1)?.type).toBe("won");
+});
+
 test("a breached Tower loses exactly once", () => {
   const game = create(5);
   game.advance(20000);

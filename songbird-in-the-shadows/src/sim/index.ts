@@ -18,6 +18,7 @@ type Enemy = {
 type Event = { tick: number } & (
   | { type: "spawn"; id: number; angle: number; speed: number }
   | { type: "shot" | "breach" | "kill"; id: number }
+  | { type: "waveCleared"; wave: number }
   | { type: "won" | "lost" }
   | { type: "restart" | "rejected"; command: Stamped }
 );
@@ -76,14 +77,16 @@ export function restore(save: Save) {
     for (const command of pending) apply(command);
     pending = [];
     const enemies = state.enemies;
+    const lastSpawnId = state.wave * waveSize;
     if (
-      state.spawned < state.wave * waveSize &&
+      state.spawned < lastSpawnId &&
       (tick - state.waveStart) % ((groupIntervalSeconds * 1000) / tickMs) === 0
     ) {
       for (let sector = 0; sector < groupSize; sector++) {
         const angle = (sector + next(state.random)) * (360 / groupSize);
         const id = ++state.spawned;
-        const boss = state.wave === totalWaves && id % waveSize === 1;
+        const boss =
+          state.wave === totalWaves && tick === state.waveStart && sector === 0;
         const speed = boss ? 8 : 24 + Math.floor(next(state.random) * 19);
         enemies.push({
           id,
@@ -127,7 +130,8 @@ export function restore(save: Save) {
     }
     state.enemies = enemies.filter((e) => e.hp);
     if (!state.health) state.phase = "lost";
-    else if (state.spawned === state.wave * waveSize && !state.enemies.length) {
+    else if (state.spawned === lastSpawnId && !state.enemies.length) {
+      events.push({ type: "waveCleared", wave: state.wave, tick });
       if (state.wave === totalWaves) state.phase = "won";
       else {
         state.wave++;

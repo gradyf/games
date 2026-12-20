@@ -46,15 +46,19 @@ test("paused Run matches headless combat and shows both outcomes", async ({
   const game = create(5);
   const counter = page.locator(".wave");
   await expect(counter).toHaveText("Wave 1 / 20");
-  for (const ticks of [97, 450, 8500, 1000]) {
+  for (const [ticks, label] of [
+    [97, "Wave 1 / 20"],
+    [450, "Wave 2 / 20"],
+    [8500, "Boss Wave 20 / 20"],
+    [1000, "Boss Wave 20 / 20"],
+  ] as const) {
     for (let i = 0; i < ticks; i++) game.advance(1);
     const actual = await page.evaluate((t) => {
       window.songbird.advance(t);
       return [window.songbird.snapshot(), window.songbird.drainEvents()];
     }, ticks);
     expect(actual).toEqual([game.snapshot(), game.drainEvents()]);
-    if (ticks === 450) await expect(counter).toHaveText("Wave 2 / 20");
-    if (ticks === 8500) await expect(counter).toHaveText("Boss Wave 20 / 20");
+    await expect(counter).toHaveText(label);
     await expect(page.locator("#health")).toHaveText(
       game.snapshot().health + " / 100",
     );
