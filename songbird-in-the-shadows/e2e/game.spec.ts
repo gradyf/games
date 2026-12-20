@@ -686,22 +686,24 @@ test("Tier selection previews rewards and a Boss bonus spends surplus Gold", asy
   page,
 }) => {
   await page.goto(url(4174));
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "songbird:progress",
-      JSON.stringify({
-        version: 5,
-        revision: 1,
-        meta: {
-          ...returning,
-          highestTier: 6,
-          range: 1,
-          maxHealth: 1,
-          essence: 23,
-          maxSpeed: 4,
-        },
-      }),
-    ),
+  await page.evaluate(
+    (returning) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({
+          version: 5,
+          revision: 1,
+          meta: {
+            ...returning,
+            highestTier: 6,
+            range: 1,
+            maxHealth: 1,
+            essence: 23,
+            maxSpeed: 4,
+          },
+        }),
+      ),
+    returning,
   );
   await page.reload();
   const tier = page.getByLabel("Run Tier");
