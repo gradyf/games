@@ -7,7 +7,9 @@ import {
   type TargetingPriority,
   type Snapshot,
   type Stat,
+  type CardId,
 } from "./sim";
+export { cards, cardIds, type CardId } from "./sim";
 export type { TargetingPriority, Snapshot, Stat };
 export { targetingPriorities, range, totalWaves } from "./sim";
 
@@ -126,6 +128,14 @@ export function startDriver(
     saveWarning: progress.warning,
     upgrade(stat: PermanentStat) {
       game.submit({ type: "upgrade", stat });
+      publish();
+    },
+    pick(card: CardId) {
+      game.submit({ type: "pick", card });
+      publish();
+    },
+    buyCard(card: CardId) {
+      game.submit({ type: "buyCard", card });
       publish();
     },
     restart(tier = current.tier) {

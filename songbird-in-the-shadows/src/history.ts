@@ -17,6 +17,7 @@ function summary({
   meta,
   shop,
   spawned,
+  cards,
 }: Snapshot) {
   return {
     tick,
@@ -29,6 +30,7 @@ function summary({
     meta,
     shop,
     spawned,
+    cards,
   };
 }
 
@@ -71,7 +73,7 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
     const status: Status = {};
     if (
       event.type === "waveCleared" ||
-      (event.type === "purchase" && event.command.type === "upgrade")
+      (event.type === "purchase" && event.command.type !== "buy")
     ) {
       status.saved = !app.saveWarning();
       if (!status.saved) status.saveWarning = app.saveWarning();
@@ -96,7 +98,14 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
     if (
       run.summary.tick - checkpoint >= 100 ||
       events.some((e) =>
-        ["purchase", "rejected", "waveCleared", "won", "lost"].includes(e.type),
+        [
+          "purchase",
+          "rejected",
+          "waveCleared",
+          "picked",
+          "won",
+          "lost",
+        ].includes(e.type),
       )
     )
       save();

@@ -1,4 +1,6 @@
 import { seeder, next } from "./random";
+import { cards, draftEvery, draftSize, isCard, type CardId } from "./cards";
+export * from "./cards";
 
 export const tickMs = 50;
 export const totalWaves = 20;
@@ -41,6 +43,8 @@ export type Event = { tick: number } & (
       reward: number;
     }
   | { type: "won" | "lost" }
+  | { type: "draft"; offer: CardId[] }
+  | { type: "picked"; card: CardId; command: Stamped }
   | { type: "purchase"; price: number; balance: number; command: Stamped }
   | { type: "restart" | "targeted" | "rejected"; command: Stamped }
 );
@@ -50,6 +54,7 @@ export type Meta = {
   essence: number;
   maxHealth: number;
   range: number;
+  collection: CardId[];
 };
 export const baseMaxSpeed = 2;
 export const speedCap = 4;
@@ -73,8 +78,12 @@ function initial(seed: number, meta: Meta, tier: number) {
     meta,
     earned: 0,
     random: seeder(seed, 1),
+    draftStream: seeder(seed, 3),
+    deck: [...meta.collection],
+    draft: [] as CardId[],
+    cards: [] as CardId[],
     tick: 0,
-    phase: "running" as "running" | "won" | "lost",
+    phase: "running" as "running" | "draft" | "won" | "lost",
     health,
     wave: 1,
     waveStart: 1,
@@ -91,6 +100,7 @@ function initial(seed: number, meta: Meta, tier: number) {
     },
     enemies: [] as Enemy[],
     cooldown: 0,
+    shots: 0,
   };
 }
 export type Snapshot = ReturnType<typeof initial>;
@@ -99,7 +109,9 @@ type Command =
   | { type: "upgrade"; stat: PermanentStat }
   | { type: "restart"; tier?: number }
   | { type: "buy"; stat: Stat }
-  | { type: "target"; priority: TargetingPriority };
+  | { type: "target"; priority: TargetingPriority }
+  | { type: "buyCard"; card: CardId }
+  | { type: "pick"; card: CardId };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
   state: Snapshot;
@@ -120,6 +132,7 @@ export function create(
     essence: 0,
     maxHealth: 0,
     range: 0,
+    collection: [],
   },
   tier = 1,
 ) {
@@ -134,7 +147,66 @@ export function create(
 export function restore(save: Save) {
   const { seeds, ...data } = copy(save);
   let { state, events, pending, sequence } = data;
+  const between = () => state.phase === "won" || state.phase === "lost";
+  function take(id: CardId) {
+    const card = cards[id];
+    state.cards.push(id);
+    if (card.kind === "boost") {
+      state.shop[card.stat].value += card.amount;
+      if (card.stat === "maxHealth") state.health += card.amount;
+    }
+  }
+  function openDraft(tick: number) {
+    // Effects already taken this Run are not offered again.
+    const eligible = state.deck.filter(
+      (id) => cards[id].kind !== "effect" || !state.cards.includes(id),
+    );
+    const offer: CardId[] = [];
+    while (offer.length < draftSize && eligible.length) {
+      const index = Math.floor(next(state.draftStream) * eligible.length);
+      offer.push(...eligible.splice(index, 1));
+    }
+    if (!offer.length) return;
+    state.draft = offer;
+    state.phase = "draft";
+    events.push({ type: "draft", offer, tick });
+  }
   function apply(command: Stamped) {
+    if (
+      command.type === "pick" &&
+      state.phase === "draft" &&
+      state.draft.includes(command.card)
+    ) {
+      take(command.card);
+      state.draft = [];
+      state.phase = "running";
+      events.push({
+        type: "picked",
+        card: command.card,
+        tick: state.tick,
+        command,
+      });
+      return;
+    }
+    if (
+      command.type === "buyCard" &&
+      between() &&
+      isCard(command.card) &&
+      !state.meta.collection.includes(command.card) &&
+      state.meta.essence >= cards[command.card].price
+    ) {
+      const { price } = cards[command.card];
+      state.meta.essence -= price;
+      state.meta.collection.push(command.card);
+      events.push({
+        type: "purchase",
+        price,
+        balance: state.meta.essence,
+        tick: state.tick,
+        command,
+      });
+      return;
+    }
     if (
       command.type === "buy" &&
       state.phase === "running" &&
@@ -159,7 +231,7 @@ export function restore(save: Save) {
     }
     if (
       command.type === "upgrade" &&
-      state.phase !== "running" &&
+      between() &&
       permanentStats.includes(command.stat)
     ) {
       const price = upgradePrice(state.meta, command.stat);
@@ -187,7 +259,7 @@ export function restore(save: Save) {
     }
     if (
       command.type !== "restart" ||
-      state.phase === "running" ||
+      !between() ||
       !unlocked(state.meta, command.tier ?? state.tier)
     ) {
       events.push({ type: "rejected", tick: state.tick, command });
@@ -246,46 +318,65 @@ export function restore(save: Save) {
         events.push({ type: "spawn", tick, id, angle, speed, boss, dart, hp });
       }
     }
+    const has = (id: CardId) => state.cards.includes(id);
+    for (const enemy of enemies) {
+      const { radius, factor } = cards.frostAura;
+      const slowed = has("frostAura") && enemy.distance <= radius;
+      enemy.distance -= (enemy.speed * (slowed ? factor : 1) * tickMs) / 1000;
+    }
     // Higher is preferred; ties fall to the nearer Enemy, then the lower id.
     const preference = {
       nearest: () => 0,
       strongest: (e: Enemy) => e.hp,
       fastest: (e: Enemy) => e.speed,
     }[state.targeting];
-    let target: Enemy | undefined;
-    for (const enemy of enemies) {
-      enemy.distance -= (enemy.speed * tickMs) / 1000;
-      if (enemy.distance > state.shop.range.value) continue;
-      const lead = target ? preference(enemy) - preference(target) : 1;
-      if (
-        !target ||
-        lead > 0 ||
-        (lead === 0 &&
-          (enemy.distance < target.distance ||
-            (enemy.distance === target.distance && enemy.id < target.id)))
-      )
-        target = enemy;
+    function choose(skip?: Enemy) {
+      let target: Enemy | undefined;
+      for (const enemy of enemies) {
+        if (enemy === skip || enemy.hp <= 0) continue;
+        if (enemy.distance > state.shop.range.value) continue;
+        const lead = target ? preference(enemy) - preference(target) : 1;
+        if (
+          !target ||
+          lead > 0 ||
+          (lead === 0 &&
+            (enemy.distance < target.distance ||
+              (enemy.distance === target.distance && enemy.id < target.id)))
+        )
+          target = enemy;
+      }
+      return target;
     }
+    const target = choose();
     // Carry fractional shot progress while firing, without banking idle time.
     if (state.cooldown > 0)
       state.cooldown -= state.shop.attackSpeed.value * tickMs;
     if (!target && state.cooldown < 0) state.cooldown = 0;
     if (target && state.cooldown <= 0) {
       state.cooldown += 1000;
-      const damage = Math.min(target.hp, state.shop.damage.value);
-      target.hp -= damage;
-      events.push({
-        type: "shot",
-        tick,
-        id: target.id,
-        damage,
-        remainingHp: target.hp,
-      });
-      if (target.hp <= 0) {
-        state.kills++;
-        state.gold++;
-        events.push({ type: "kill", tick, id: target.id });
-      }
+      state.shots++;
+      const { every, multiplier } = cards.critical;
+      const boost =
+        has("critical") && state.shots % every === 0 ? multiplier : 1;
+      const hit = (enemy: Enemy) => {
+        const damage = Math.min(enemy.hp, state.shop.damage.value * boost);
+        enemy.hp -= damage;
+        events.push({
+          type: "shot",
+          tick,
+          id: enemy.id,
+          damage,
+          remainingHp: enemy.hp,
+        });
+        if (enemy.hp <= 0) {
+          state.kills++;
+          state.gold++;
+          events.push({ type: "kill", tick, id: enemy.id });
+        }
+      };
+      hit(target);
+      const pierced = has("piercing") && choose(target);
+      if (pierced) hit(pierced);
     }
     for (const enemy of enemies) {
       // Contact and shots land together. A killing shot cannot undo contact.
@@ -324,11 +415,13 @@ export function restore(save: Save) {
           state.tier + 1,
         );
       } else {
+        if (state.wave % draftEvery === 0) openDraft(tick);
         state.wave++;
         state.waveStart = tick + 1;
       }
     }
-    if (state.phase !== "running") events.push({ type: state.phase, tick });
+    if (state.phase === "won" || state.phase === "lost")
+      events.push({ type: state.phase, tick });
   }
   return {
     advance(count: number, capturePrevious = false) {
@@ -344,7 +437,12 @@ export function restore(save: Save) {
       return {
         ticks,
         previous,
-        reason: state.phase === "running" ? "budget" : "ended",
+        reason:
+          state.phase === "running"
+            ? "budget"
+            : state.phase === "draft"
+              ? "waiting"
+              : "ended",
       };
     },
     submit(input: Command) {

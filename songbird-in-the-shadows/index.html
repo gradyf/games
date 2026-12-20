@@ -34,12 +34,22 @@
         <fieldset id="targeting">
           <legend>Targeting Priority</legend>
         </fieldset>
+        <p id="run-cards"></p>
       </aside>
       <section hidden aria-live="polite">
         <small></small>
         <h2></h2>
         <p id="earned"></p>
         <div id="upgrades"></div>
+        <div
+          id="card-shop"
+          class="cards"
+          role="group"
+          aria-label="Buy Cards"
+          hidden
+        >
+          <h3>Cards</h3>
+        </div>
         <form id="start">
           <div id="tiers" hidden>
             <label
@@ -52,6 +62,16 @@
           </div>
           <button id="restart">Start new Run</button>
         </form>
+      </section>
+      <section id="draft" hidden aria-live="polite">
+        <small>Draft</small>
+        <h2>Keep one Card</h2>
+        <div
+          id="draft-offer"
+          class="cards"
+          role="group"
+          aria-label="Draft"
+        ></div>
       </section>
     </main>
     <div role="alert">

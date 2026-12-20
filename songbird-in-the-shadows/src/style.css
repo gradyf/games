@@ -291,3 +291,54 @@ section {
   border: 1px solid #cfad74;
   border-radius: 5px;
 }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 240px));
+  gap: 10px;
+  justify-content: center;
+  margin: 0 auto 20px;
+  max-width: 1000px;
+}
+.cards h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: bold 12px system-ui;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #a8bfd1;
+}
+.cards button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  height: auto;
+  padding: 12px;
+  text-align: left;
+  border-color: #cfad74;
+}
+.cards em {
+  font: italic 12px system-ui;
+  color: #79efdb;
+}
+.cards span {
+  grid-column: span 2;
+  color: #c0d0df;
+  font: 13px system-ui;
+}
+.cards b {
+  grid-column: span 2;
+  font-size: 13px;
+}
+.cards button:disabled {
+  cursor: default;
+  background: #101d2f;
+  color: #acb8c8;
+  border-color: #293e55;
+}
+#draft {
+  z-index: 1;
+}
+#run-cards {
+  color: #c0d0df;
+  font: 13px system-ui;
+}

@@ -1,5 +1,5 @@
-// Wave stream 1. Diffuse the seed before drawing the first spawn.
-export function seeder(seed: number, stream: 1 | 2) {
+// Streams: 1 Waves, 2 Run seeds, 3 Drafts. Diffuse the seed before the first draw.
+export function seeder(seed: number, stream: 1 | 2 | 3) {
   const state = { a: seed >>> 0, b: Number(stream), c: 0, d: 1 };
   for (let i = 0; i < 20; i++) next(state);
   return state;
