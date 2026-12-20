@@ -1,3 +1,4 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create } from "../src/sim";
 
@@ -22,13 +23,8 @@ test("higher Tiers strengthen Enemies and introduce faster violet darts", () => 
     const game = create(
       1,
       {
-        clears: 19,
+        ...returning,
         highestTier: 3,
-        maxSpeed: 2,
-        essence: 0,
-        maxHealth: 0,
-        range: 0,
-        collection: [],
       },
       tier,
     );

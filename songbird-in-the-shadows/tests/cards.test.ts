@@ -1,14 +1,11 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore, type CardId, type Meta } from "../src/sim";
 import { driver } from "../src/app";
 
 const rich = (collection: CardId[] = []): Meta => ({
-  clears: 19,
-  highestTier: 1,
+  ...returning,
   essence: 100,
-  maxHealth: 0,
-  range: 0,
-  maxSpeed: 2,
   collection,
 });
 

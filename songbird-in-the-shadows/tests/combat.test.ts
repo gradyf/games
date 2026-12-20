@@ -7,13 +7,10 @@ test("Tier 2 mixes tougher escorts into later Waves without changing the opening
   const g = create(
     1,
     {
-      clears: 19,
+      ...returning,
       highestTier: 2,
-      essence: 0,
-      collection: [],
       range: 1,
       maxHealth: 1,
-      maxSpeed: 2,
     },
     2,
   );

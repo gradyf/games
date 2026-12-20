@@ -1,3 +1,4 @@
+import { returning } from "../tests/returning";
 import { test } from "vitest";
 import { create, tickMs, totalWaves, type Stat, type Event } from "../src/sim";
 
@@ -57,13 +58,10 @@ function run(seed: number, tier: number, plan: Plan) {
   const game = create(
     seed,
     {
-      clears: 19,
+      ...returning,
       highestTier: tier,
-      maxSpeed: 2,
       maxHealth: level,
       range: level,
-      essence: 0,
-      collection: [],
     },
     tier,
   );

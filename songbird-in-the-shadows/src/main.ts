@@ -321,6 +321,13 @@ const explanations: Record<System, [string, string]> = {
   ],
 };
 const notices: System[] = [];
+let dismissal: number | undefined;
+function scheduleDismissal() {
+  window.clearTimeout(dismissal);
+  if (!document.hidden && !get("#reveal").hidden)
+    dismissal = window.setTimeout(showNext, 6000);
+}
+document.addEventListener("visibilitychange", scheduleDismissal);
 function showNext() {
   const panel = get("#reveal");
   const next = notices.shift();
@@ -329,7 +336,7 @@ function showNext() {
   const [title, description] = explanations[next];
   get("#reveal strong").textContent = title + " revealed";
   get("#reveal span").textContent = description;
-  window.setTimeout(showNext, 6000);
+  scheduleDismissal();
 }
 function showSystems(state: Snapshot) {
   get("aside").hidden = !state.shop;

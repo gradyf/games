@@ -381,12 +381,7 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
   page,
 }) => {
   const meta = {
-    clears: 19,
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
   };
   await page.goto(url(4174));
@@ -430,12 +425,7 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
   page,
 }) => {
   const meta = {
-    clears: 19,
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
   };
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
@@ -537,12 +527,7 @@ test("pick an Ability, cast it by click, watch its cooldown, then let it fire on
   page,
 }) => {
   const meta = {
-    clears: 19,
-    highestTier: 1,
-    essence: 0,
-    maxHealth: 0,
-    range: 0,
-    maxSpeed: 2,
+    ...returning,
     collection: ["bomb"] as CardId[],
   };
   await page.goto(url(4174));
@@ -605,13 +590,8 @@ for (const speed of [1, 4]) {
     await page.clock.install();
     await page.goto(url(4174));
     const meta = {
-      clears: 19,
-      highestTier: 1,
-      collection: [],
-      maxHealth: 0,
-      range: 0,
+      ...returning,
       maxSpeed: 4,
-      essence: 0,
     };
     await page.evaluate(
       (meta) =>
@@ -665,13 +645,12 @@ test("Tier selection previews rewards and a Boss bonus spends surplus Gold", asy
         version: 5,
         revision: 1,
         meta: {
-          clears: 19,
+          ...returning,
           highestTier: 6,
           range: 1,
           maxHealth: 1,
           essence: 23,
           maxSpeed: 4,
-          collection: [],
         },
       }),
     ),

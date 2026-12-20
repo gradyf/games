@@ -1,3 +1,4 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create } from "../src/sim";
 
@@ -26,13 +27,8 @@ test.each([
 
 test("permanent upgrades cost more each time and only affect future Runs", () => {
   const game = create(1, {
-    clears: 19,
-    highestTier: 1,
-    maxSpeed: 2,
+    ...returning,
     essence: 10,
-    maxHealth: 0,
-    range: 0,
-    collection: [],
   });
   const upgrade = { type: "upgrade", stat: "maxHealth" } as const;
   game.submit(upgrade);

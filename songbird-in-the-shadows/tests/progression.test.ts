@@ -1,14 +1,10 @@
+import { returning } from "./returning";
 import { test, expect } from "vitest";
 import { create, type Meta } from "../src/sim";
 
 const fresh: Meta = {
-  clears: 19,
+  ...returning,
   highestTier: 10,
-  range: 0,
-  maxHealth: 0,
-  essence: 0,
-  maxSpeed: 2,
-  collection: [],
 };
 test.each([4, 5, 6, 7, 8, 9, 10])(
   "Tier %i earns the first Shop price in Wave 1 without permanent upgrades",

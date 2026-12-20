@@ -1,3 +1,4 @@
+import { returning } from "../tests/returning";
 import { test } from "vitest";
 import { create, tickMs, type CardId, type Stat } from "../src/sim";
 
@@ -55,7 +56,7 @@ function measure(tier: number, deck: CardId[]) {
     const game = create(
       seed,
       {
-        clears: 19,
+        ...returning,
         highestTier: tier,
         range: 1,
         maxHealth: 1,

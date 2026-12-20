@@ -1,13 +1,9 @@
+import { returning } from "./returning";
 import { expect, test } from "vitest";
 import { create, restore, type CardId, type Meta } from "../src/sim";
 
 const meta = (collection: CardId[]): Meta => ({
-  clears: 19,
-  highestTier: 1,
-  essence: 0,
-  maxHealth: 0,
-  range: 0,
-  maxSpeed: 2,
+  ...returning,
   collection,
 });
 
