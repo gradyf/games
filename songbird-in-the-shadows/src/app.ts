@@ -1,6 +1,6 @@
 import { create, tickMs, type Snapshot } from "./sim";
 export type { Snapshot };
-export { range } from "./sim";
+export { range, totalWaves } from "./sim";
 
 export function driver(seed: number, paused: boolean) {
   const game = create(seed);
