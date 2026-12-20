@@ -1,4 +1,4 @@
-import { milestones, available, type System } from "./unfolding";
+import { adapting, milestones, available, type System } from "./unfolding";
 export * from "./unfolding";
 import { seeder, next } from "./random";
 import {
@@ -6,8 +6,10 @@ import {
   causes,
   dominant,
   emptySignals,
-  traitStrength,
-  shopLine,
+  adaptedStats,
+  blunted,
+  breachCost,
+  shopCause,
   type Cause,
   type DamageSource,
   type TraitId,
@@ -206,10 +208,13 @@ export type Snapshot = Optional<
 function snapshot(state: State): Snapshot {
   const view: Snapshot = copy(state);
   const { clears, highestTier } = state.meta;
+  // Signals are the simulation's own tally; players see only the Traits.
+  delete view.signals;
   if (highestTier === 1) {
     delete view.tier;
     delete view.meta.highestTier;
-    delete view.signals;
+  }
+  if (!adapting(highestTier)) {
     delete view.traits;
     for (const enemy of view.enemies) delete enemy.traits;
   }
@@ -355,23 +360,8 @@ export function restore(save: Save) {
     state.phase = "draft";
     events.push({ type: "draft", offer, tick });
   }
-  // Traits blunt the damage types they counter; every hit still deals 1.
   function strike(enemy: Enemy, amount: number, source: DamageSource) {
-    const {
-      armoured = 0,
-      shielded = 0,
-      hardened = 0,
-      blastproof = 0,
-    } = enemy.traits;
-    const blunted = {
-      shot: armoured,
-      pierce: armoured + shielded,
-      critical: armoured + hardened,
-      blast: blastproof,
-    }[source];
-    // Rounding up spares small hits until a Trait has grown.
-    const reduced = Math.ceil(amount * (1 - traitStrength.blunt * blunted));
-    const damage = Math.min(enemy.hp, Math.max(1, reduced));
+    const damage = Math.min(enemy.hp, blunted(enemy.traits, source, amount));
     enemy.hp -= damage;
     state.signals.damage[source] += damage;
     const tick = state.tick;
@@ -507,7 +497,7 @@ export function restore(save: Save) {
       const offer = state.shop[command.stat];
       if (state.gold >= offer.price) {
         state.gold -= offer.price;
-        state.signals.spent[shopLine(command.stat)] += offer.price;
+        state.signals.spent[shopCause(command.stat)] += offer.price;
         offer.value += offer.step;
         const price = offer.price;
         offer.price *= 2;
@@ -648,11 +638,7 @@ export function restore(save: Save) {
         const dart = rush || (state.tier >= 2 && sector === groupSize - 1);
         const stats = enemyStats(state, sector, boss, dart, rush);
         const traits = boss ? {} : { ...state.traits };
-        const { thickSkinned = 0, swift = 0 } = traits;
-        const hp = Math.round(
-          stats.hp * (1 + traitStrength.health * thickSkinned),
-        );
-        const speed = stats.speed * (1 + traitStrength.speed * swift);
+        const { hp, speed } = adaptedStats(traits, stats.hp, stats.speed);
         enemies.push({
           id,
           angle,
@@ -717,7 +703,7 @@ export function restore(save: Save) {
             (enemy.boss ? state.shop.bossDamage.value : 0),
           source,
         );
-      hit(target, boost > 1 ? "critical" : "shot");
+      hit(target, boost > 1 ? "critical" : "plain");
       const pierced = has("piercing") && choose(target);
       if (pierced) hit(pierced, "pierce");
     }
@@ -725,8 +711,7 @@ export function restore(save: Save) {
       // Contact and shots land together. A killing shot cannot undo contact.
       if (enemy.distance <= 28) {
         enemy.hp = 0;
-        const savage = traitStrength.breach * (enemy.traits.savage ?? 0);
-        const cost = enemy.boss ? 100 : 1 + savage;
+        const cost = enemy.boss ? 100 : breachCost(enemy.traits);
         state.health = Math.max(0, state.health - cost);
         events.push({
           type: "breach",
@@ -770,7 +755,7 @@ export function restore(save: Save) {
           state.tier + 1,
         );
       } else {
-        if (state.meta.highestTier > 1 && state.wave % adaptEvery === 0)
+        if (adapting(state.meta.highestTier) && state.wave % adaptEvery === 0)
           adapt(tick);
         if (state.wave % draftEvery === 0) openDraft(tick);
         state.wave++;

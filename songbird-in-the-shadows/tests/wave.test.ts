@@ -98,7 +98,7 @@ test("the same commands replay across batches and restore boundaries", () => {
       id: 7,
       damage: 1,
       remainingHp: 1,
-      source: "shot",
+      source: "plain",
     },
     {
       type: "shot",
@@ -106,7 +106,7 @@ test("the same commands replay across batches and restore boundaries", () => {
       id: 7,
       damage: 1,
       remainingHp: 0,
-      source: "shot",
+      source: "plain",
     },
     { type: "kill", tick: 47, id: 7 },
   ]);
@@ -167,7 +167,7 @@ test("equally near Enemies are targeted by lowest ID across tick batches", () =>
         id: 6,
         damage: 1,
         remainingHp: 1,
-        source: "shot",
+        source: "plain",
       },
     ]);
   }

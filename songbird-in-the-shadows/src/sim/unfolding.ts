@@ -18,3 +18,7 @@ export function available(clears: number, id: CardId) {
   if (kind === "consumable") return clears >= milestones.consumables;
   return clears >= milestones.cards;
 }
+// Adaptation unfolds with the first won Run, which also unlocks Tier 2.
+export function adapting(highestTier: number) {
+  return highestTier > 1;
+}

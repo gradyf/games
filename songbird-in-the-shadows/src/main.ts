@@ -5,8 +5,8 @@ import {
   cards,
   cardIds,
   causes,
+  heldTraits,
   traits,
-  type TraitId,
   available,
   milestones,
   type System,
@@ -362,10 +362,10 @@ const explanations: Record<System, [string, string]> = {
     "Choose a harder Tier for more Essence when starting a Run.",
   ],
 };
-// The Army's current Traits, newest notice below them.
+// The Enemies' current Traits, with the latest Adaptation notice.
 function showTraits(state: Snapshot) {
   const panel = get("#adaptation");
-  const held = Object.entries(state.traits ?? {}) as [TraitId, number][];
+  const held = heldTraits(state.traits);
   panel.hidden = !held.length;
   if (!held.length) get("#adaptation p").textContent = "";
   const key = held.map((t) => t.join(" ")).join();

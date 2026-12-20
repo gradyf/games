@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import {
   baseHp,
+  heldTraits,
   range as initialRange,
   type Snapshot,
   type TraitId,
@@ -154,7 +155,7 @@ export function battlefield(scene: Phaser.Scene) {
             .strokeCircle(x, y, size * 0.55);
         }
         // A ring of marks, one per Trait, larger as it grows.
-        const held = Object.entries(e.traits ?? {}) as [TraitId, number][];
+        const held = heldTraits(e.traits);
         held.forEach(([trait, level], i) => {
           const mark = point(
             e.angle + 90 + (i * 360) / held.length,
