@@ -1,7 +1,14 @@
 import { browserHistory } from "./historyStore";
 import { browserProgress } from "./browserProgress";
 import { runHistory, downloadHistory } from "./history";
-import { permanentStats, upgradePrice, upgradeStep } from "./app";
+import {
+  cards,
+  cardIds,
+  permanentStats,
+  upgradePrice,
+  upgradeStep,
+  type CardId,
+} from "./app";
 import Phaser from "phaser";
 import { openProgress } from "./progress";
 import {
@@ -130,6 +137,44 @@ const upgrades = permanentStats.map((stat) => {
     button.disabled = meta.essence < price;
   };
 });
+function cardButton(id: CardId) {
+  const card = cards[id];
+  const button = document.createElement("button");
+  const name = document.createElement("strong");
+  const kind = document.createElement("em");
+  const text = document.createElement("span");
+  name.textContent = card.name;
+  kind.textContent = card.kind === "effect" ? "Effect" : "Boost";
+  text.textContent = card.text;
+  button.append(name, kind, text);
+  return button;
+}
+const cardShop = cardIds.map((id) => {
+  const button = cardButton(id);
+  const cost = document.createElement("b");
+  button.append(cost);
+  button.onclick = () => app.buyCard(id);
+  get("#card-shop").append(button);
+  return ({ meta }: Snapshot) => {
+    const owned = meta.collection.includes(id);
+    cost.textContent = owned ? "Owned" : cards[id].price + " Essence";
+    button.disabled = owned || meta.essence < cards[id].price;
+  };
+});
+function showDraft(state: Snapshot) {
+  const offer = get("#draft-offer");
+  get("#draft").hidden = state.phase !== "draft";
+  const key = state.draft.join();
+  if (offer.dataset.offer === key) return;
+  offer.dataset.offer = key;
+  offer.replaceChildren(
+    ...state.draft.map((id) => {
+      const button = cardButton(id);
+      button.onclick = () => app.pick(id);
+      return button;
+    }),
+  );
+}
 const pause = get("#pause");
 pause.onclick = () => {
   const stopped = app.pause();
@@ -170,12 +215,19 @@ function create(this: Phaser.Scene) {
       get("section small").textContent = waveName + " " + progress;
       get("#warning").textContent = app.saveWarning();
       get("#essence").textContent = String(current.meta.essence);
-      if (current.phase !== "running") {
+      const ended = current.phase === "won" || current.phase === "lost";
+      if (ended) {
         get("#earned").textContent = current.earned + " Essence earned";
         for (const update of upgrades) update(current);
+        for (const update of cardShop) update(current);
+        get("#card-shop").hidden = false;
       }
+      showDraft(current);
+      get("#run-cards").textContent = current.cards.length
+        ? "Cards: " + current.cards.map((id) => cards[id].name).join(", ")
+        : "";
       get("#current-tier").textContent = "Tier " + current.tier;
-      if (current.phase !== "running" && last.phase === "running")
+      if (ended && last.phase !== current.phase)
         offerTiers(current.meta.highestTier, current.tier);
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
@@ -185,7 +237,7 @@ function create(this: Phaser.Scene) {
       document.querySelector("progress")!.max = max;
       document.querySelector("progress")!.value = current.health;
       get("#kills").textContent = String(current.kills);
-      get("section").hidden = current.phase === "running";
+      get("section").hidden = !ended;
       get("h2").textContent =
         current.phase === "won" ? "Run won" : "Tower fallen";
       last = current;

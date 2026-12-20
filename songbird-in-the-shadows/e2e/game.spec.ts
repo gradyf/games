@@ -1,4 +1,4 @@
-import { create } from "../src/sim";
+import { create, type CardId } from "../src/sim";
 import { expect, test } from "@playwright/test";
 const url = (port: number) =>
   `http://127.0.0.1:${port}/games/songbird-in-the-shadows/`;
@@ -302,6 +302,119 @@ test("Targeting Priority steers the Tower and resets with the next Run", async (
   await expect(strongest).toBeEnabled();
 });
 
+test("buy a Card after a Run and keep it in the Collection across reloads", async ({
+  page,
+}) => {
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  await page.evaluate(() => window.songbird.advance(20000));
+  const shop = page.getByRole("group", { name: "Buy Cards" });
+  const piercing = shop.getByRole("button", { name: /Piercing shots/ });
+  await expect(piercing).toContainText("15 Essence");
+  await piercing.click();
+  await expect(piercing).toContainText("Owned");
+  await expect(piercing).toBeDisabled();
+  await expect(page.locator("#essence")).toHaveText("4");
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  expect(
+    await page.evaluate(() => window.songbird.snapshot().meta.collection),
+  ).toEqual(["piercing"]);
+});
+
+test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async ({
+  page,
+}) => {
+  const meta = {
+    highestTier: 1,
+    essence: 0,
+    maxHealth: 0,
+    range: 0,
+    maxSpeed: 2,
+    collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
+  };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(5, meta);
+  expected.advance(20000);
+  const draft = page.getByRole("group", { name: "Draft" });
+  const actual = await page.evaluate(() => {
+    window.songbird.advance(20000);
+    return [window.songbird.snapshot(), window.songbird.drainEvents()];
+  });
+  expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+  await expect(page.getByText("Keep one Card")).toBeVisible();
+  await expect(draft.getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /Damage/ })).toBeDisabled();
+  await draft.getByRole("button", { name: /Sharpened bolts/ }).click();
+  await expect(page.getByText("Keep one Card")).toBeHidden();
+  await expect(page.locator("#run-cards")).toHaveText("Cards: Sharpened bolts");
+  expected.submit({ type: "pick", card: "damageBoost" });
+  expected.advance(300);
+  const after = await page.evaluate(() => {
+    window.songbird.advance(300);
+    return [window.songbird.snapshot(), window.songbird.drainEvents()];
+  });
+  expect(after).toEqual([expected.snapshot(), expected.drainEvents()]);
+  await expect(page.getByRole("button", { name: /Damage/ })).toContainText(
+    "4 → 5",
+  );
+});
+
+test("a Draft stops catch-up and picking does not release the backlog", async ({
+  page,
+}) => {
+  const meta = {
+    highestTier: 1,
+    essence: 0,
+    maxHealth: 0,
+    range: 0,
+    maxSpeed: 2,
+    collection: ["damageBoost", "speedBoost", "rangeBoost"] as CardId[],
+  };
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  const expected = create(5, meta);
+  const draftTick = expected.advance(20000).ticks;
+  await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+  // Owe twice the ticks needed to reach the Draft, as if the tab had been hidden.
+  await page.clock.fastForward(draftTick * 2 * 50);
+  await page.clock.runFor(2000);
+  await expect(page.getByText("Keep one Card")).toBeVisible();
+  expect(await page.evaluate(() => window.songbird.snapshot())).toMatchObject({
+    phase: "draft",
+    tick: draftTick,
+  });
+  await expect(page.locator("#catchup")).toBeHidden();
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Quick string/ })
+    .click();
+  await page.clock.runFor(96);
+  const tick = await page.evaluate(() => window.songbird.snapshot().tick);
+  expect(tick - draftTick).toBeLessThanOrEqual(3);
+});
+
 test("buy faster speeds between Runs and cycle through saved speeds after reload", async ({
   page,
 }) => {
@@ -335,7 +448,14 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
   );
   const expected = create(
     5,
-    { highestTier: 2, essence: 19, maxHealth: 0, range: 0, maxSpeed: 4 },
+    {
+      highestTier: 2,
+      essence: 19,
+      maxHealth: 0,
+      range: 0,
+      maxSpeed: 4,
+      collection: [],
+    },
     2,
   );
   for (const value of [2, 3, 4, 1]) {
