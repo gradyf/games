@@ -18,6 +18,7 @@ import {
   testSeed,
   totalWaves,
   tickMs,
+  potion,
   targetingPriorities,
   type TargetingPriority,
   type Stat,
@@ -124,6 +125,21 @@ const offers = (Object.keys(labels) as Stat[]).map((stat) => {
     detail.textContent = format(value) + " → " + format(value + step);
   };
 });
+// Buy Potions for Gold; use one whenever the Tower needs healing.
+const buyPotion = get("#buy-potion") as HTMLButtonElement;
+const usePotion = get("#use-potion") as HTMLButtonElement;
+buyPotion.onclick = () => app.buyPotion();
+usePotion.onclick = () => app.usePotion();
+get("#buy-potion span").textContent = "+" + potion.heal + " health when used";
+function showPotions(state: Snapshot, catchingUp: boolean) {
+  const { held, price } = state.potions;
+  const busy = catchingUp || state.phase !== "running";
+  get("#buy-potion b").textContent = price + " Gold";
+  get("#use-potion b").textContent = held + " held";
+  buyPotion.disabled = busy || state.gold < price;
+  usePotion.disabled =
+    busy || !held || state.health >= state.shop.maxHealth.value;
+}
 const targetingLabels: Record<TargetingPriority, string> = {
   nearest: "Nearest",
   strongest: "Strongest",
@@ -338,6 +354,7 @@ function create(this: Phaser.Scene) {
         offerTiers(current.meta.highestTier, current.tier);
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
+      showPotions(current, catchingUp);
       showTargeting(current, catchingUp);
       showAbilities(current, catchingUp);
       const max = current.shop.maxHealth.value;

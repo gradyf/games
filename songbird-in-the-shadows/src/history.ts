@@ -18,6 +18,7 @@ function summary({
   shop,
   spawned,
   cards,
+  potions,
 }: Snapshot) {
   return {
     tick,
@@ -31,6 +32,7 @@ function summary({
     shop,
     spawned,
     cards,
+    potions,
   };
 }
 
@@ -73,7 +75,8 @@ export function runHistory(app: App, store: HistoryStore, failed: () => void) {
     const status: Status = {};
     if (
       event.type === "waveCleared" ||
-      (event.type === "purchase" && event.command.type !== "buy")
+      (event.type === "purchase" &&
+        !["buy", "buyPotion"].includes(event.command.type))
     ) {
       status.saved = !app.saveWarning();
       if (!status.saved) status.saveWarning = app.saveWarning();

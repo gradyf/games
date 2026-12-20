@@ -15,6 +15,8 @@ const groupSize = 8;
 const groupIntervalSeconds = 7;
 const waveSize = groupSize * 3;
 export const range = 185;
+// Each Potion in a Run costs more than the last.
+export const potion = { heal: 30, startPrice: 5, priceStep: 5 };
 export const targetingPriorities = ["nearest", "strongest", "fastest"] as const;
 export type TargetingPriority = (typeof targetingPriorities)[number];
 // Tuning is written in seconds; the simulation counts whole ticks.
@@ -45,6 +47,7 @@ export type Event = { tick: number } & (
   | { type: "shot"; id: number; damage: number; remainingHp: number }
   | { type: "breach"; id: number; health: number }
   | { type: "heal"; health: number }
+  | { type: "potionUsed"; command: Stamped }
   | { type: "kill"; id: number }
   | {
       type: "waveCleared";
@@ -116,6 +119,7 @@ function initial(seed: number, meta: Meta, tier: number) {
       range: { value: range + upgradeStep * meta.range, step: 10, price: 3 },
       attackSpeed: { value: 2, step: 0.25, price: 3 },
     },
+    potions: { held: 0, price: potion.startPrice },
     enemies: [] as Enemy[],
     cooldown: 0,
     shots: 0,
@@ -159,6 +163,8 @@ type Command =
   | { type: "upgrade"; stat: PermanentStat }
   | { type: "restart"; tier?: number }
   | { type: "buy"; stat: Stat }
+  | { type: "buyPotion" }
+  | { type: "usePotion" }
   | { type: "target"; priority: TargetingPriority }
   | { type: "buyCard"; card: CardId }
   | { type: "pick"; card: CardId }
@@ -236,6 +242,12 @@ export function restore(save: Save) {
       events.push({ type: "kill", tick, id: enemy.id });
     }
   }
+  function healTower(amount: number) {
+    const health = Math.min(state.shop.maxHealth.value, state.health + amount);
+    if (health > state.health)
+      events.push({ type: "heal", health, tick: state.tick });
+    state.health = health;
+  }
   function held(card: CardId) {
     return state.abilities.find((a) => a.card === card);
   }
@@ -252,14 +264,7 @@ export function restore(save: Save) {
         if (enemy.hp > 0 && enemy.distance <= cards.bomb.radius)
           strike(enemy, cards.bomb.damage, "blast");
     if (id === "freeze") state.frozen = ticksIn(cards.freeze.seconds);
-    if (id === "heal") {
-      const health = Math.min(
-        state.shop.maxHealth.value,
-        state.health + cards.heal.amount,
-      );
-      if (health > state.health) events.push({ type: "heal", health, tick });
-      state.health = health;
-    }
+    if (id === "heal") healTower(cards.heal.amount);
     state.enemies = state.enemies.filter((e) => e.hp > 0);
   }
   function apply(command: Stamped) {
@@ -344,6 +349,35 @@ export function restore(save: Save) {
         });
         return;
       }
+    }
+    if (
+      command.type === "buyPotion" &&
+      state.phase === "running" &&
+      state.gold >= state.potions.price
+    ) {
+      const { price } = state.potions;
+      state.gold -= price;
+      state.potions.held++;
+      state.potions.price += potion.priceStep;
+      events.push({
+        type: "purchase",
+        price,
+        balance: state.gold,
+        tick: state.tick,
+        command,
+      });
+      return;
+    }
+    if (
+      command.type === "usePotion" &&
+      state.phase === "running" &&
+      state.potions.held > 0 &&
+      state.health < state.shop.maxHealth.value
+    ) {
+      state.potions.held--;
+      events.push({ type: "potionUsed", tick: state.tick, command });
+      healTower(potion.heal);
+      return;
     }
     if (
       command.type === "upgrade" &&
