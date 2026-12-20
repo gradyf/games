@@ -195,6 +195,52 @@ aside button:disabled {
 aside button:disabled b {
   color: #adbccd;
 }
+#targeting {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+#targeting legend {
+  font: bold 11px system-ui;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #a8bfd1;
+  margin-bottom: 8px;
+}
+#targeting label {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  border: 1px solid #405067;
+  border-radius: 8px;
+  background: #162439;
+  color: #ffe2ae;
+  font: bold 12px system-ui;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  cursor: pointer;
+}
+#targeting input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+#targeting label:has(:checked) {
+  background: #6ee5ce;
+  border-color: #6ee5ce;
+  color: #0a1829;
+}
+#targeting label:has(:focus-visible) {
+  outline: 2px solid #ffd690;
+  outline-offset: 2px;
+}
+#targeting label:has(:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
 section {
   overflow: auto;
   padding: 12px;
