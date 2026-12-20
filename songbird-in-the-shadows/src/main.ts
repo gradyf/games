@@ -1,3 +1,4 @@
+import { directiveEditor } from "./game/editor";
 import { browserHistory } from "./historyStore";
 import { browserProgress } from "./browserProgress";
 import { runHistory, downloadHistory } from "./history";
@@ -183,6 +184,7 @@ const targetingLabels: Record<TargetingPriority, string> = {
   strongest: "Strongest",
   fastest: "Fastest",
 };
+directiveEditor(app, targetingLabels);
 const targeting = get("#targeting");
 const choices = new Map<TargetingPriority, HTMLInputElement>();
 for (const priority of targetingPriorities) {
@@ -321,6 +323,10 @@ function showAbilities(state: Snapshot, catchingUp: boolean) {
   for (const update of abilityRows.values()) update(state, busy);
 }
 const explanations: Record<System, [string, string]> = {
+  directives: [
+    "Directives",
+    "Open Directives to automate actions with ordered rules.",
+  ],
   shop: ["Shop", "Spend Gold from kills to strengthen the Tower for this Run."],
   speed: [
     "Game speed",
@@ -374,6 +380,7 @@ function showNext() {
   scheduleDismissal();
 }
 function showSystems(state: Snapshot) {
+  get("#automation").hidden = !state.meta.directives;
   get("aside").hidden = !state.shop;
   get("#bank").hidden = get("#export").hidden = !state.shop;
   get("#speed").hidden = !state.meta.maxSpeed;

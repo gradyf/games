@@ -103,12 +103,51 @@
         ><progress id="hp" value="100" max="100"></progress>
       </div>
       <div class="count">Enemies slain <strong id="kills">0</strong></div>
+      <div id="automation" hidden>
+        <button id="directives" aria-haspopup="dialog">Directives</button>
+        <span id="fired" aria-live="polite"></span>
+      </div>
       <div class="controls">
         <small hidden id="catchup">Catching up…</small
         ><button hidden id="speed" aria-label="Change speed">1×</button
         ><button id="pause" aria-label="Pause"></button>
       </div>
     </footer>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <h2 id="editor-title">Directives</h2>
+      <p>
+        Rules run from top to bottom after your clicks and before Auto. The
+        first matching targeting rule wins.
+      </p>
+      <div id="rules"></div>
+      <button id="add-rule">+ Add Directive</button>
+      <p id="rule-feedback" aria-live="polite"></p>
+      <div class="editor-actions">
+        <button id="cancel-rules">Cancel</button>
+        <button id="save-rules">Save Directives</button>
+      </div>
+    </dialog>
+    <template id="rule-template">
+      <fieldset>
+        <legend></legend>
+        <label><input type="checkbox" /> Enabled</label>
+        <span>If</span>
+        <select aria-label="Condition">
+          <option value="health">Tower health at most</option>
+          <option value="wave">Wave at least</option>
+          <option value="ready">Ability ready</option>
+          <option value="cooling">Ability cooling down</option>
+        </select>
+        <select aria-label="Threshold or Ability"></select>
+        <span>Then</span>
+        <select aria-label="Action"></select>
+        <div class="rule-tools">
+          <button aria-label="Move up" title="Move up">↑</button>
+          <button aria-label="Move down" title="Move down">↓</button>
+          <button aria-label="Delete" title="Delete">×</button>
+        </div>
+      </fieldset>
+    </template>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

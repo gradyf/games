@@ -99,12 +99,37 @@ Cards or Essence spending are prerequisites.
 | 15 | Cards and Drafts. Buy a Card between Runs to start seeing Drafts |
 | 17 | Ability Cards |
 | 19 | Consumable Cards |
+| 21 | Directives |
 | First victory | Tier selection, with Tier 2 available |
 
 The simulation emits a single `revealed` event per milestone. The browser
 queues short explanations even when several milestones occur in one batch.
 The snapshot omits hidden systems. The full simulation save keeps internal
 values such as Gold, so picking up the Shop never costs the first Wave's kills.
+
+## Directives
+
+Open **Directives** in the footer. Each row compares Tower health with a
+percentage of maximum health (inclusive), checks the current Wave against
+a minimum, or checks whether a held Ability is ready or cooling down.
+A missing Ability satisfies neither cooldown condition. Rows can cast an
+Ability, use a Potion or held Consumable, or change Targeting Priority.
+For example, set Tower health to at most 50% and choose Use Potion.
+Buy the Potion in the Shop first. Rules never buy supplies.
+
+Each tick reduces cooldowns, applies player commands in order, evaluates
+enabled rows once each from top to bottom, then handles Auto and combat.
+Every row sees the effects of earlier actions. A player targeting change
+takes precedence for that tick. Otherwise the first matching targeting
+row wins even if that priority is already active. Only actual changes
+and successful uses or casts update the last-fired row and action.
+
+Save Directives persists the whole ordered list even while paused. It
+takes effect at the next tick or immediately at a Draft or Run end.
+A Run restart retains the list and clears the last-fired indicator.
+Replay the stamped edits, never the resulting actions. Run logs include
+`directivesChanged` and `directiveFired` events. They omit repeated
+rejections of unavailable actions to keep idle logs small.
 
 ## Durable progress
 
@@ -117,9 +142,10 @@ Reload starts a fresh Run. No offline credit or interrupted combat is restored.
 `songbird:progress` holds an envelope like
 
 ```json
-{"version":6,"revision":21,"meta":{"clears":20,"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3,"collection":[]}}
+{"version":7,"revision":21,"meta":{"directives":[],"clears":20,"essence":20,"maxHealth":1,"range":0,"highestTier":2,"maxSpeed":3,"collection":[]}}
 ```
 
+Version 7 adds an ordered list of Directives. Older saves get an empty list.
 Version 6 adds `clears`. Versions 1–5 receive credit for 19 clears so
 returning players retain all previously available systems. Tier selection
 continues to depend on the highest unlocked Tier.
