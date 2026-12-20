@@ -810,8 +810,9 @@ test("after a first win, Enemies adapt to a Damage build and show their Traits",
       await damage.click();
       expected.submit({ type: "buy", stat: "damage" });
     }
-    expected.advance(20);
-    await page.evaluate(() => window.songbird.advance(20));
+    // Large steps keep browser round trips few on slower CI runners.
+    expected.advance(100);
+    await page.evaluate(() => window.songbird.advance(100));
   }
   expect(
     await page.evaluate(() => [
@@ -826,8 +827,15 @@ test("after a first win, Enemies adapt to a Damage build and show their Traits",
   await expect(traits).toContainText(
     "Wave 4: Enemies grew Armoured 1 against your Damage buys (100% of Gold spent).",
   );
-  await page.evaluate(() => window.songbird.advance(200));
-  const enemies = await page.evaluate(() => window.songbird.snapshot().enemies);
+  // Step until the next group of Enemies is on the field.
+  const enemies = await page.evaluate(() => {
+    for (let i = 0; i < 50; i++) {
+      const { enemies } = window.songbird.snapshot();
+      if (enemies.length) return enemies;
+      window.songbird.advance(10);
+    }
+    return [];
+  });
   expect(enemies.length).toBeGreaterThan(0);
   for (const enemy of enemies) expect(enemy.traits).toEqual({ armoured: 1 });
 });
