@@ -58,7 +58,7 @@ if (highest > 1) {
   get(".controls").inert = false;
 }
 const app = startDriver(
-  testing ? 5 : crypto.getRandomValues(new Uint32Array(1))[0],
+  testing ? 6 : crypto.getRandomValues(new Uint32Array(1))[0],
   testing,
   progressStore,
   tier.valueAsNumber,

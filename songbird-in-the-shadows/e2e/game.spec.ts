@@ -43,7 +43,7 @@ test("paused Run matches headless combat and shows both outcomes", async ({
     timeout: 5000,
   });
   expect(await page.evaluate(() => window.songbird.snapshot().tick)).toBe(0);
-  const game = create(5);
+  const game = create(6);
   const counter = page.locator(".wave");
   await expect(counter).toHaveText("Wave 1 / 20");
   for (const [ticks, label] of [
@@ -69,7 +69,7 @@ test("paused Run matches headless combat and shows both outcomes", async ({
   await expect(page.locator("#health")).toHaveText("100 / 100");
   await page.evaluate(() => window.songbird.advance(10000));
   await expect(page.getByText("Run won")).toBeVisible();
-  await expect(page.locator("#health")).toHaveText("7 / 100");
+  await expect(page.locator("#health")).toHaveText("5 / 100");
 });
 
 test("speed respects initial unlocks and missed frames earn time only once", async ({
@@ -89,7 +89,7 @@ test("speed respects initial unlocks and missed frames earn time only once", asy
   await page.clock.runFor(80);
   await page.getByRole("button", { name: "Pause" }).dispatchEvent("click");
   await page.clock.runFor(96);
-  const expected = create(5);
+  const expected = create(6);
   // At 2×, 3080 ms earns 123 ticks and leaves 10 ms toward the next.
   expected.advance(123);
   expect(await page.evaluate(() => window.songbird.snapshot())).toEqual(
@@ -204,7 +204,7 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
     saveWarning: expect.stringContaining("Reload"),
   });
   expect(runs[0]).toMatchObject({
-    seed: 5,
+    seed: 6,
     summary: { phase: "lost", earned: 19 },
   });
   expect(runs[0].events[0]).toMatchObject({ type: "speed", speed: 2 });
@@ -213,7 +213,7 @@ test("export local Run history with ordered combat, controls and outcomes", asyn
   expect(runs[1].waves).toHaveLength(20);
   expect(runs[1].waves.at(-1)).toMatchObject({
     wave: 20,
-    health: 7,
+    health: 5,
     reward: 11,
     saved: true,
   });
@@ -279,10 +279,10 @@ test("Targeting Priority steers the Tower and resets with the next Run", async (
   await expect(targeting.getByRole("radio", { name: "Nearest" })).toBeChecked();
   await targeting.locator("label", { hasText: "Strongest" }).click();
   await expect(strongest).toBeChecked();
-  const expected = create(5);
+  const expected = create(6);
   expected.submit({ type: "target", priority: "strongest" });
   expected.advance(400);
-  const nearest = create(5);
+  const nearest = create(6);
   nearest.advance(400);
   const actual = await page.evaluate(() => {
     window.songbird.advance(400);
@@ -344,7 +344,7 @@ test("a Draft stops the Run at Wave 5 and the picked Card lasts the Run", async 
   );
   await page.reload();
   await page.waitForFunction(() => !!window.songbird);
-  const expected = create(5, meta);
+  const expected = create(6, meta);
   expected.advance(20000);
   const draft = page.getByRole("group", { name: "Draft" });
   const actual = await page.evaluate(() => {
@@ -394,7 +394,7 @@ test("a Draft stops catch-up and picking does not release the backlog", async ({
   await page.reload();
   await page.waitForFunction(() => !!window.songbird);
   await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
-  const expected = create(5, meta);
+  const expected = create(6, meta);
   const draftTick = expected.advance(20000).ticks;
   await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
   // Owe twice the ticks needed to reach the Draft, as if the tab had been hidden.
@@ -447,7 +447,7 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
     new Date(await page.evaluate(() => Date.now() + 1000)),
   );
   const expected = create(
-    5,
+    6,
     {
       highestTier: 2,
       essence: 19,
@@ -474,3 +474,64 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
     );
   }
 });
+
+for (const speed of [1, 4]) {
+  test(`the Boss survives the first 12 game seconds at ${speed}×`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto(url(4174));
+    const meta = {
+      highestTier: 1,
+      collection: [],
+      maxHealth: 0,
+      range: 0,
+      maxSpeed: 4,
+      essence: 0,
+    };
+    await page.evaluate(
+      (meta) =>
+        localStorage.setItem(
+          "songbird:progress",
+          JSON.stringify({ version: 5, revision: 1, meta }),
+        ),
+      meta,
+    );
+    await page.reload();
+    await page.waitForFunction(() => !!window.songbird);
+    const game = create(6, meta);
+    const shop = page.getByRole("complementary", { name: "Shop" });
+    for (const [stat, label] of [
+      ["damage", "Damage"],
+      ["attackSpeed", "Attack speed"],
+      ["range", "Range"],
+      ["damage", "Damage"],
+      ["attackSpeed", "Attack speed"],
+      ["damage", "Damage"],
+    ] as const) {
+      game.advance(600);
+      game.submit({ type: "buy", stat });
+      await page.evaluate(() => window.songbird.advance(600));
+      await shop.getByRole("button", { name: new RegExp(label) }).click();
+    }
+    const start = game.snapshot().tick;
+    game.advance(20000);
+    const boss = game.drainEvents().find((e) => e.type === "spawn" && e.boss)!;
+    await page.evaluate((n) => window.songbird.advance(n), boss.tick - start);
+    await expect(page.locator(".wave")).toHaveText("Boss Wave 20 / 20");
+    await page.clock.pauseAt(
+      new Date(await page.evaluate(() => Date.now() + 1000)),
+    );
+    for (let i = 1; i < speed; i++)
+      await page.locator("#speed").dispatchEvent("click");
+    await page.getByRole("button", { name: "Resume" }).dispatchEvent("click");
+    await page.clock.fastForward(12000 / speed);
+    await page.clock.runFor(96);
+    const state = await page.evaluate(() => window.songbird.snapshot());
+    expect(state.tick).toBeGreaterThanOrEqual(boss.tick + 240);
+    expect(state.enemies.some((e) => e.boss)).toBe(true);
+    await page.evaluate(() => window.songbird.advance(20000));
+    await page.clock.runFor(64);
+    await expect(page.getByText("Run won")).toBeVisible();
+  });
+}

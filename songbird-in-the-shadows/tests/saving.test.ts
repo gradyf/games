@@ -73,12 +73,12 @@ test("newer saves stay untouched even with a valid backup", () => {
 
 test("failed writes warn the player and leave saved progress intact", () => {
   const storage = memory();
-  const app = driver(5, true, storage);
+  const app = driver(6, true, storage);
   app.advance(20000);
   storage.setItem = () => {
     throw Error("full");
   };
   app.upgrade("range");
   expect(app.saveWarning()).toContain("saved");
-  expect(driver(5, true, storage).snapshot().meta.essence).toBe(19);
+  expect(driver(6, true, storage).snapshot().meta.essence).toBe(19);
 });
