@@ -19,6 +19,8 @@
         />
       </svg>
       <h1>Songbird <i>in the</i> Shadows</h1>
+      <div class="count"><strong id="essence">0</strong> Essence</div>
+      <button id="export">Export Run logs</button>
       <div class="wave"><span>Wave</span> <strong>1 / 20</strong></div>
     </header>
     <main>
@@ -31,9 +33,14 @@
       <section hidden aria-live="polite">
         <small></small>
         <h2></h2>
+        <p id="earned"></p>
+        <div id="upgrades"></div>
         <button id="restart">Start new Run</button>
       </section>
     </main>
+    <div role="alert">
+      <span id="warning"></span> <span id="log-warning"></span>
+    </div>
     <footer>
       <div class="status">
         <label for="hp">Tower health</label><b id="health">100 / 100</b

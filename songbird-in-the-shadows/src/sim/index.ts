@@ -14,20 +14,48 @@ type Enemy = {
   hp: number;
   boss: boolean;
 };
-type Event = { tick: number } & (
-  | { type: "spawn"; id: number; angle: number; speed: number }
-  | { type: "shot" | "breach" | "kill"; id: number }
-  | { type: "waveCleared"; wave: number }
+export type Event = { tick: number } & (
+  | {
+      type: "spawn";
+      boss: boolean;
+      hp: number;
+      id: number;
+      angle: number;
+      speed: number;
+    }
+  | { type: "shot"; id: number; damage: number; remainingHp: number }
+  | { type: "breach"; id: number; health: number }
+  | { type: "heal"; health: number }
+  | { type: "kill"; id: number }
+  | {
+      type: "waveCleared";
+      wave: number;
+      health: number;
+      kills: number;
+      gold: number;
+      reward: number;
+    }
   | { type: "won" | "lost" }
-  | { type: "restart" | "purchase" | "rejected"; command: Stamped }
+  | { type: "purchase"; price: number; balance: number; command: Stamped }
+  | { type: "restart" | "rejected"; command: Stamped }
 );
-function initial(seed: number) {
+export type Meta = { essence: number; maxHealth: number; range: number };
+export const permanentStats = ["maxHealth", "range"] as const;
+export type PermanentStat = (typeof permanentStats)[number];
+export const upgradeStep = 2;
+export function upgradePrice(level: number) {
+  return 10 * (level + 1);
+}
+function initial(seed: number, meta: Meta) {
+  const health = 100 + upgradeStep * meta.maxHealth;
   return {
     seed,
+    meta,
+    earned: 0,
     random: seeder(seed, 1),
     tick: 0,
     phase: "running" as "running" | "won" | "lost",
-    health: 100,
+    health,
     wave: 1,
     waveStart: 1,
     spawned: 0,
@@ -35,10 +63,10 @@ function initial(seed: number) {
     gold: 0,
     healingProgress: 0,
     shop: {
-      maxHealth: { value: 100, step: 10, price: 3 },
+      maxHealth: { value: health, step: 10, price: 3 },
       regeneration: { value: 0, step: 0.2, price: 3 },
       damage: { value: 1, step: 1, price: 3 },
-      range: { value: range, step: 10, price: 3 },
+      range: { value: range + upgradeStep * meta.range, step: 10, price: 3 },
       attackSpeed: { value: 2, step: 0.25, price: 3 },
     },
     enemies: [] as Enemy[],
@@ -47,7 +75,10 @@ function initial(seed: number) {
 }
 export type Snapshot = ReturnType<typeof initial>;
 export type Stat = keyof Snapshot["shop"];
-type Command = { type: "restart" } | { type: "buy"; stat: Stat };
+type Command =
+  | { type: "upgrade"; stat: PermanentStat }
+  | { type: "restart" }
+  | { type: "buy"; stat: Stat };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
   state: Snapshot;
@@ -60,9 +91,12 @@ function copy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
 }
 
-export function create(seed: number) {
+export function create(
+  seed: number,
+  meta: Meta = { essence: 0, maxHealth: 0, range: 0 },
+) {
   return restore({
-    state: initial(seed),
+    state: initial(seed, meta),
     events: [],
     pending: [],
     sequence: 0,
@@ -82,9 +116,35 @@ export function restore(save: Save) {
       if (state.gold >= offer.price) {
         state.gold -= offer.price;
         offer.value += offer.step;
+        const price = offer.price;
         offer.price *= 2;
         if (command.stat === "maxHealth") state.health += offer.step;
-        events.push({ type: "purchase", tick: state.tick, command });
+        events.push({
+          type: "purchase",
+          price,
+          balance: state.gold,
+          tick: state.tick,
+          command,
+        });
+        return;
+      }
+    }
+    if (
+      command.type === "upgrade" &&
+      state.phase !== "running" &&
+      permanentStats.includes(command.stat)
+    ) {
+      const price = upgradePrice(state.meta[command.stat]);
+      if (state.meta.essence >= price) {
+        state.meta.essence -= price;
+        state.meta[command.stat]++;
+        events.push({
+          type: "purchase",
+          price,
+          balance: state.meta.essence,
+          tick: state.tick,
+          command,
+        });
         return;
       }
     }
@@ -93,7 +153,7 @@ export function restore(save: Save) {
       return;
     }
     events.push({ type: "restart", tick: state.tick, command });
-    state = initial(next(seeds) * 4294967296);
+    state = initial(next(seeds) * 4294967296, state.meta);
     sequence = 0;
   }
   function step() {
@@ -104,7 +164,10 @@ export function restore(save: Save) {
     // Accumulate thousandths of a health point, keeping the remainder.
     state.healingProgress += Math.round(regeneration.value * tickMs);
     if (state.healingProgress >= 1000) {
-      state.health = Math.min(maxHealth.value, state.health + 1);
+      if (state.health < maxHealth.value) {
+        state.health++;
+        events.push({ type: "heal", health: state.health, tick });
+      }
       state.healingProgress -= 1000;
     }
     const enemies = state.enemies;
@@ -119,15 +182,16 @@ export function restore(save: Save) {
         const boss =
           state.wave === totalWaves && tick === state.waveStart && sector === 0;
         const speed = boss ? 8 : 24 + Math.floor(next(state.random) * 19);
+        const hp = boss ? 12 : 2;
         enemies.push({
           id,
           angle,
           distance: 258,
           speed,
           boss,
-          hp: boss ? 12 : 2,
+          hp,
         });
-        events.push({ type: "spawn", tick, id, angle, speed });
+        events.push({ type: "spawn", tick, id, angle, speed, boss, hp });
       }
     }
     let target: Enemy | undefined;
@@ -147,8 +211,15 @@ export function restore(save: Save) {
     if (!target && state.cooldown < 0) state.cooldown = 0;
     if (target && state.cooldown <= 0) {
       state.cooldown += 1000;
-      events.push({ type: "shot", tick, id: target.id });
-      target.hp -= state.shop.damage.value;
+      const damage = Math.min(target.hp, state.shop.damage.value);
+      target.hp -= damage;
+      events.push({
+        type: "shot",
+        tick,
+        id: target.id,
+        damage,
+        remainingHp: target.hp,
+      });
       if (target.hp <= 0) {
         state.kills++;
         state.gold++;
@@ -160,14 +231,31 @@ export function restore(save: Save) {
       if (enemy.distance <= 28) {
         enemy.hp = 0;
         state.health = Math.max(0, state.health - (enemy.boss ? 100 : 1));
-        events.push({ type: "breach", tick, id: enemy.id });
+        events.push({
+          type: "breach",
+          tick,
+          id: enemy.id,
+          health: state.health,
+        });
         if (!state.health) break;
       }
     }
     state.enemies = enemies.filter((e) => e.hp > 0);
     if (!state.health) state.phase = "lost";
     else if (state.spawned === lastSpawnId && !state.enemies.length) {
-      events.push({ type: "waveCleared", wave: state.wave, tick });
+      const winBonus = state.wave === totalWaves ? 10 : 0;
+      const reward = 1 + winBonus;
+      events.push({
+        type: "waveCleared",
+        wave: state.wave,
+        tick,
+        health: state.health,
+        kills: state.kills,
+        gold: state.gold,
+        reward,
+      });
+      state.earned += reward;
+      state.meta.essence += reward;
       if (state.wave === totalWaves) state.phase = "won";
       else {
         state.wave++;

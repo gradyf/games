@@ -46,6 +46,10 @@ test("batched playback reports each Wave clear before victory", () => {
     Array.from({ length: 20 }, (_, i) => i + 1),
   );
   expect(events.at(-2)).toEqual({
+    health: game.snapshot().health,
+    kills: game.snapshot().kills,
+    gold: game.snapshot().gold,
+    reward: 11,
     type: "waveCleared",
     wave: 20,
     tick: game.snapshot().tick,
@@ -88,8 +92,8 @@ test("the same commands replay across batches and restore boundaries", () => {
   const events = resumed.drainEvents();
   expect(events).toEqual(direct.drainEvents());
   expect(events.slice(9, 12)).toEqual([
-    { type: "shot", tick: 37, id: 7 },
-    { type: "shot", tick: 47, id: 7 },
+    { type: "shot", tick: 37, id: 7, damage: 1, remainingHp: 1 },
+    { type: "shot", tick: 47, id: 7, damage: 1, remainingHp: 0 },
     { type: "kill", tick: 47, id: 7 },
   ]);
   expect(events[events.findIndex((e) => e.type === "restart") + 1]).toEqual({
@@ -98,6 +102,8 @@ test("the same commands replay across batches and restore boundaries", () => {
     id: 1,
     angle: 36.8465321988333,
     speed: 41,
+    boss: false,
+    hp: 2,
   });
   expect(events.slice(0, 2)).toMatchObject([
     { type: "rejected", tick: 1 },
@@ -140,7 +146,7 @@ test("equally near Enemies are targeted by lowest ID across tick batches", () =>
       enemies.filter((e) => e.distance === nearest).map((e) => e.id),
     ).toEqual([6, 7, 8]);
     expect(game.drainEvents().filter((e) => e.type === "shot")).toEqual([
-      { type: "shot", tick: 37, id: 6 },
+      { type: "shot", tick: 37, id: 6, damage: 1, remainingHp: 1 },
     ]);
   }
 });
