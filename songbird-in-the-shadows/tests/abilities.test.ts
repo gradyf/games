@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { create, type CardId, type Meta } from "../src/sim";
+import { create, restore, type CardId, type Meta } from "../src/sim";
 
 const meta = (collection: CardId[]): Meta => ({
   highestTier: 1,
@@ -32,10 +32,13 @@ test("picking an Ability Card gives the Tower a ready Ability for the Run", () =
 
 test("a click casts a ready Ability, then it waits out its cooldown", () => {
   const game = holding("bomb");
-  game.advance(100);
+  // Step until some Enemies are inside the 120 blast radius and some outside.
+  const inside = () =>
+    game.snapshot().enemies.filter((e) => e.distance <= 120).length;
+  while (!(inside() && inside() < game.snapshot().enemies.length))
+    expect(game.advance(1).ticks).toBe(1);
   const before = game.snapshot();
-  const near = before.enemies.filter((e) => e.distance <= 120 + 2);
-  expect(near.length).toBeGreaterThan(0);
+  const near = before.enemies.filter((e) => e.distance <= 120);
   game.submit({ type: "cast", card: "bomb" });
   game.submit({ type: "cast", card: "bomb" });
   game.advance(1);
@@ -45,14 +48,20 @@ test("a click casts a ready Ability, then it waits out its cooldown", () => {
       card: "bomb",
       auto: false,
       tick: before.tick + 1,
+      command: expect.objectContaining({ type: "cast", card: "bomb" }),
     }),
   ]);
   expect(events.filter((e) => e.type === "rejected")).toHaveLength(1);
-  // The blast hits every Enemy within its radius for 3 damage.
+  // The blast hits every Enemy within its radius for 3 damage, and no other.
   const blasted = events.filter((e) => e.type === "blast");
-  expect(blasted.length).toBeGreaterThan(0);
-  for (const e of blasted)
-    expect(e.damage).toBe(Math.min(3, e.damage + e.remainingHp));
+  expect(blasted.map((e) => e.id)).toEqual(near.map((e) => e.id));
+  for (const e of blasted) {
+    const hp = near.find((n) => n.id === e.id)!.hp;
+    expect(e).toMatchObject({
+      damage: Math.min(3, hp),
+      remainingHp: hp - Math.min(3, hp),
+    });
+  }
   expect(game.snapshot().abilities[0].cooldown).toBe(400);
   // Cast at tick T, still cooling at T + 399, ready again at T + 400 (20 s).
   game.advance(398);
@@ -107,6 +116,18 @@ test("Heal restores 25 health, up to the Tower's maximum", () => {
   game.submit({ type: "cast", card: "heal" });
   game.advance(1);
   expect(healed()).toEqual([health + 25]);
+});
+
+test("Heal at full health still uses its cooldown but heals nothing", () => {
+  const save = holding("heal").serialise();
+  save.state.health = save.state.shop.maxHealth.value;
+  const game = restore(save);
+  game.submit({ type: "cast", card: "heal" });
+  game.advance(1);
+  const events = game.drainEvents();
+  expect(events.filter((e) => e.type === "cast")).toHaveLength(1);
+  expect(events.filter((e) => e.type === "heal")).toEqual([]);
+  expect(game.snapshot().abilities[0].cooldown).toBe(600);
 });
 
 test("an Ability switched to fire on its own casts whenever it is ready", () => {
