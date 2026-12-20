@@ -74,14 +74,14 @@ jobs:
           files=$(gh api --paginate --slurp "$api/files?per_page=100")
           count=$(gh api "$api" --jq .changed_files)
           if ! jq -e --argjson count "$count" '
-            add | length == $count and all(.[] |
+            add | length == $count and all(.[];
               [.filename, .previous_filename] | all(.[] | strings; startswith(".github/") | not))
           ' <<< "$files" >/dev/null; then
             echo "Manual review required for automation changes or incomplete file lists."
             exit 0
           fi
           reviews=$(gh api --paginate --slurp "$api/reviews?per_page=100")
-          if jq -e --arg sha "$HEAD_SHA" 'add | any(.[] |
+          if jq -e --arg sha "$HEAD_SHA" 'add | any(.[];
             .user.login == "engineering-game-bot[bot]" and .commit_id == $sha and .state == "APPROVED")' <<< "$reviews" >/dev/null; then
             exit 0
           fi
