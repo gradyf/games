@@ -1,5 +1,13 @@
 import { seeder, next } from "./random";
-import { cards, draftEvery, draftSize, isCard, type CardId } from "./cards";
+import {
+  cards,
+  draftEvery,
+  draftSize,
+  heals,
+  isCard,
+  type Card,
+  type CardId,
+} from "./cards";
 export * from "./cards";
 
 export const tickMs = 50;
@@ -211,7 +219,7 @@ export function restore(save: Save) {
   const between = () => state.phase === "won" || state.phase === "lost";
   function take(id: CardId) {
     const card = cards[id];
-    state.cards.push(id);
+    if (card.kind !== "consumable") state.cards.push(id);
     if (card.kind === "ability")
       state.abilities.push({ card: id, cooldown: 0, auto: false });
     if (card.kind === "boost") {
@@ -219,8 +227,8 @@ export function restore(save: Save) {
       if (card.stat === "maxHealth") state.health += card.amount;
     }
     if (card.kind === "consumable") {
-      const stock = state.consumables.find((c) => c.card === id);
-      if (stock) stock.held++;
+      const held = stock(id);
+      if (held) held.held++;
       else state.consumables.push({ card: id, held: 1 });
     }
   }
@@ -261,6 +269,24 @@ export function restore(save: Save) {
   function held(card: CardId) {
     return state.abilities.find((a) => a.card === card);
   }
+  function stock(card: CardId) {
+    return state.consumables.find((c) => c.card === card);
+  }
+  // Blasts, freezes and heals, shared by Abilities and Consumables.
+  function unleash(card: Card) {
+    if ("damage" in card)
+      for (const enemy of state.enemies)
+        if (
+          enemy.hp > 0 &&
+          enemy.distance <= ("radius" in card ? card.radius : Infinity)
+        )
+          strike(enemy, card.damage, "blast");
+    // A shorter freeze never cuts a longer one short.
+    if ("seconds" in card)
+      state.frozen = Math.max(state.frozen, ticksIn(card.seconds));
+    if ("heal" in card) healTower(card.heal);
+    state.enemies = state.enemies.filter((e) => e.hp > 0);
+  }
   // A click passes its command; an Ability firing on its own does not.
   function cast(ability: Ability, command?: Stamped) {
     const id = ability.card;
@@ -269,13 +295,7 @@ export function restore(save: Save) {
     ability.cooldown = ticksIn(card.cooldown);
     const tick = state.tick;
     events.push({ type: "cast", card: id, auto: !command, tick, command });
-    if (id === "bomb")
-      for (const enemy of state.enemies)
-        if (enemy.hp > 0 && enemy.distance <= cards.bomb.radius)
-          strike(enemy, cards.bomb.damage, "blast");
-    if (id === "freeze") state.frozen = ticksIn(cards.freeze.seconds);
-    if (id === "heal") healTower(cards.heal.amount);
-    state.enemies = state.enemies.filter((e) => e.hp > 0);
+    unleash(card);
   }
   function apply(command: Stamped) {
     if (command.type === "cast" && state.phase === "running") {
@@ -390,27 +410,13 @@ export function restore(save: Save) {
       return;
     }
     if (command.type === "useConsumable" && state.phase === "running") {
-      const stock = state.consumables.find((c) => c.card === command.card);
-      // A healing Consumable is kept, like a Potion, while health is full.
-      const wasted =
-        command.card === "draught" &&
-        state.health >= state.shop.maxHealth.value;
-      if (stock?.held && !wasted) {
-        stock.held--;
+      const held = stock(command.card);
+      const full = state.health >= state.shop.maxHealth.value;
+      if (held?.held && !(full && heals(cards[held.card]))) {
+        held.held--;
         const tick = state.tick;
-        events.push({
-          type: "consumableUsed",
-          card: stock.card,
-          tick,
-          command,
-        });
-        if (stock.card === "firepot")
-          for (const enemy of state.enemies)
-            if (enemy.hp > 0) strike(enemy, cards.firepot.damage, "blast");
-        if (stock.card === "frostFlask")
-          state.frozen = ticksIn(cards.frostFlask.seconds);
-        if (stock.card === "draught") healTower(cards.draught.amount);
-        state.enemies = state.enemies.filter((e) => e.hp > 0);
+        events.push({ type: "consumableUsed", card: held.card, tick, command });
+        unleash(cards[held.card]);
         return;
       }
     }

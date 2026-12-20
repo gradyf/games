@@ -47,7 +47,7 @@ export const cards = {
     text: "Restore 25 health. 30 s cooldown.",
     price: 15,
     cooldown: 30,
-    amount: 25,
+    heal: 25,
   },
   damageBoost: {
     kind: "boost",
@@ -100,10 +100,15 @@ export const cards = {
     name: "Mending draught",
     text: "Single use: restore 60 health.",
     price: 10,
-    amount: 60,
+    heal: 60,
   },
 } as const;
 export type CardId = keyof typeof cards;
+export type Card = (typeof cards)[CardId];
+// Kept unused while the Tower is at full health, as a Potion is.
+export function heals(card: Card) {
+  return "heal" in card;
+}
 export const cardIds = Object.keys(cards) as CardId[];
 export function isCard(id: unknown): id is CardId {
   return typeof id === "string" && Object.hasOwn(cards, id);

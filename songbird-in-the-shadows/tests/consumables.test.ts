@@ -21,7 +21,7 @@ test("a Consumable picked in a Draft is held until used", () => {
   game.submit({ type: "pick", card: "firepot" });
   expect(game.snapshot()).toMatchObject({
     phase: "running",
-    cards: ["firepot"],
+    cards: [],
     consumables: [{ card: "firepot", held: 1 }],
   });
 });
@@ -120,4 +120,17 @@ test("Consumables stack across Drafts, are spent one at a time, and a new Run st
   }
   game.submit({ type: "restart" });
   expect(game.snapshot().consumables).toEqual([]);
+});
+
+test("casting Freeze during a Frost flask does not cut the longer freeze short", () => {
+  const game = create(5, owning(["frostFlask", "freeze"]));
+  for (const card of ["freeze", "frostFlask"] as const) {
+    game.advance(20000);
+    game.submit({ type: "pick", card });
+  }
+  game.submit({ type: "useConsumable", card: "frostFlask" });
+  game.advance(1);
+  game.submit({ type: "cast", card: "freeze" });
+  game.advance(1);
+  expect(game.snapshot().frozen).toBe(158);
 });

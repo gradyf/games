@@ -5,6 +5,7 @@ import {
   cards,
   cardIds,
   essenceThroughWave,
+  heals,
   permanentStats,
   upgradePrice,
   upgradeStep,
@@ -159,7 +160,7 @@ function showConsumables(state: Snapshot, catchingUp: boolean) {
     }
     button.querySelector("b")!.textContent = held + " held";
     const full = state.health >= state.shop.maxHealth.value;
-    button.disabled = busy || !held || (card === "draught" && full);
+    button.disabled = busy || !held || (full && heals(cards[card]));
   }
   const shown = state.consumables.map(({ card }) =>
     consumableButtons.get(card)!,
