@@ -680,3 +680,149 @@ section #reveal {
   margin: 0 auto 18px;
   max-width: 640px;
 }
+
+#automation {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#directives {
+  border-color: #6dcaba;
+  color: #99efdf;
+  padding: 0 14px;
+  font-size: 15px;
+}
+#fired,
+#rule-feedback {
+  font: 14px system-ui;
+  color: #8ee7d3;
+}
+#fired {
+  max-width: 17em;
+}
+#editor {
+  width: min(960px, 94vw);
+  max-height: 90dvh;
+  padding: 24px 30px;
+  border: 1px solid #ba9864;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #172f42, #081727 67%);
+  color: #f4eddd;
+  box-shadow: 0 24px 80px #020611aa;
+  color-scheme: dark;
+}
+#editor::backdrop {
+  background: #040c19bc;
+}
+#editor h2 {
+  margin: 0;
+  font-size: 34px;
+}
+#editor p {
+  margin: 8px 0 20px;
+  font-size: 14px;
+  color: #b8ccdd;
+}
+#rules {
+  overflow: auto;
+  max-height: 49dvh;
+  scrollbar-color: #45667a #101b29;
+  color: #b9d6df;
+  font-size: 15px;
+}
+#rules fieldset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid #395366;
+  background: #0d1c2e;
+}
+#rules fieldset:has(input:not(:checked)) {
+  background: #121e2b;
+  border-style: dashed;
+  color: #90a3b5;
+}
+#rules legend {
+  font: 19px Georgia;
+  color: #ffd690;
+  padding: 0 7px;
+}
+#rules label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  margin-right: 6px;
+}
+#rules input {
+  accent-color: #72dec9;
+  width: 16px;
+  height: 16px;
+}
+#rules select {
+  padding: 8px 6px;
+  background: #172d41;
+  color: #fff2dc;
+  border: 1px solid #49637a;
+  border-radius: 5px;
+  font: 14px system-ui;
+}
+.rule-tools,
+.editor-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+#editor button {
+  font-size: 15px;
+  padding: 0 14px;
+}
+#rules button {
+  padding: 0;
+  min-width: 34px;
+  height: 36px;
+  font-size: 20px;
+}
+#rules button:disabled {
+  color: #617182;
+  cursor: default;
+}
+#rules button:last-child {
+  color: #ffb2a2;
+}
+#add-rule {
+  margin-top: 10px;
+  color: #96efdc;
+}
+#editor #rule-feedback {
+  color: #8ee7d3;
+  min-height: 20px;
+  margin: 12px 0;
+}
+.editor-actions {
+  padding-top: 16px;
+  border-top: 1px solid #354959;
+  gap: 12px;
+}
+#save-rules {
+  color: #0a1829;
+  background: linear-gradient(#ffe3ad, #e7b970);
+}
+@media (max-width: 1150px) {
+  footer:has(#automation:not([hidden])) {
+    gap: 14px;
+  }
+  #fired {
+    max-width: 150px;
+    font-size: 13px;
+  }
+  #rules label {
+    width: 100%;
+  }
+}

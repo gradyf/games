@@ -497,6 +497,7 @@ test("buy faster speeds between Runs and cycle through saved speeds after reload
     testSeed,
     {
       clears: 39,
+      directives: [],
       highestTier: 2,
       essence: 19,
       maxHealth: 0,
@@ -838,4 +839,53 @@ test("after a first win, Enemies adapt to a Damage build and show their Traits",
   });
   expect(enemies.length).toBeGreaterThan(0);
   for (const enemy of enemies) expect(enemy.traits).toEqual({ armoured: 1 });
+});
+
+test("Directives reveal, save, reorder and explain their actions across reloads", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await returningPlayer(page);
+  await page.goto(url(4174));
+  await page.waitForFunction(() => !!window.songbird);
+  const open = page.getByRole("button", { name: "Directives", exact: true });
+  await expect(open).toBeHidden();
+  await page.evaluate(() => window.songbird.advance(1100));
+  await expect(open).toBeVisible();
+  await open.click();
+  const editor = page.getByRole("dialog");
+  const add = editor.getByRole("button", { name: "Add Directive" });
+  const save = editor.getByRole("button", { name: "Save Directives" });
+  await add.click();
+  const rows = editor.getByRole("group");
+  await rows.first().getByLabel("Condition").selectOption("wave");
+  await rows.first().getByLabel("Action").selectOption("target:strongest");
+  await add.click();
+  await rows.last().getByLabel("Condition").selectOption("wave");
+  await rows.last().getByLabel("Action").selectOption("target:fastest");
+  await rows.last().getByRole("button", { name: "Move up" }).click();
+  await save.click();
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  await page.evaluate(() => window.songbird.advance(1));
+  await expect(page.locator("#fired")).toContainText("Directive 1");
+  await expect(page.locator("#fired")).toContainText("Fastest");
+  await open.click();
+  await rows.first().getByLabel("Enabled").uncheck();
+  await save.click();
+  await page.evaluate(() => window.songbird.advance(1));
+  expect(await page.evaluate(() => window.songbird.snapshot().targeting)).toBe(
+    "strongest",
+  );
+  await open.click();
+  await rows.first().getByRole("button", { name: "Delete" }).click();
+  await rows.first().getByLabel("Action").selectOption("target:nearest");
+  await save.click();
+  await page.evaluate(() => window.songbird.advance(1));
+  expect(await page.evaluate(() => window.songbird.snapshot().targeting)).toBe(
+    "nearest",
+  );
+  expect(
+    await page.evaluate(() => window.songbird.snapshot().meta.directives),
+  ).toHaveLength(1);
 });

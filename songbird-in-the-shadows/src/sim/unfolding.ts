@@ -10,6 +10,7 @@ export const milestones = {
   cards: 15,
   abilities: 17,
   consumables: 19,
+  directives: 21,
 } as const;
 export type System = keyof typeof milestones | "tiers" | "adaptation";
 export function available(clears: number, id: CardId) {

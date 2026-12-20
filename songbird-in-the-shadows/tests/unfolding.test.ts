@@ -81,7 +81,7 @@ test("a loss, spending Essence and a win reveal each system exactly once", () =>
     game.advance(20000);
   }
   expect(game.snapshot().phase).toBe("won");
-  expect(reveals(game)).toEqual(["tiers", "adaptation"]);
+  expect(reveals(game)).toEqual(["directives", "tiers", "adaptation"]);
   game.submit({ type: "restart", tier: 2 });
   expect(game.snapshot().tier).toBe(2);
 });
@@ -129,7 +129,7 @@ test("consecutive defeats fund upgrades and reveal the remaining Card kinds", ()
   game.submit({ type: "restart" });
   game.advance(20000);
   expect(game.snapshot()).toMatchObject({ phase: "lost", earned: 19 });
-  expect(reveals(game)).toEqual(["abilities", "consumables"]);
+  expect(reveals(game)).toEqual(["abilities", "consumables", "directives"]);
   game.submit({ type: "upgrade", stat: "range" });
   expect(game.snapshot().meta).toMatchObject({ essence: 25, range: 1 });
 });

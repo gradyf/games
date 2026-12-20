@@ -4,7 +4,8 @@ Use Node 24. Run `npm ci` and `npm run dev`, then open the Vite URL at
 `/games/songbird-in-the-shadows/`. The Tower fires automatically. Pause or
 change speed with the footer controls once speed appears. A fresh save
 reveals the Shop after one Wave and speed after two. See [Unfolding](RUNS.md#unfolding)
-for later milestones. Start a new Run after victory or defeat.
+for later milestones. After 21 lifetime Wave clears, open **Directives**
+in the footer to automate Abilities, held items and targeting. Start a new Run after victory or defeat.
 
 Run `npm run typecheck`, `npm run lint`, and `npm test`. Install Chromium with
 `npx playwright install chromium` or set `CHROMIUM` to an installed executable.

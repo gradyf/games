@@ -1,3 +1,12 @@
+import {
+  validDirectives,
+  targetingPriorities,
+  type TargetingPriority,
+  type Directive,
+  type Action,
+  type Condition,
+} from "./directives";
+export * from "./directives";
 import { adapting, milestones, available, type System } from "./unfolding";
 export * from "./unfolding";
 import { seeder, next } from "./random";
@@ -42,8 +51,6 @@ const waveSize = groupSize * 3;
 export const range = 185;
 // Each Potion in a Run costs more than the last.
 export const potion = { heal: 30, startPrice: 5, priceStep: 5 };
-export const targetingPriorities = ["nearest", "strongest", "fastest"] as const;
-export type TargetingPriority = (typeof targetingPriorities)[number];
 // Tuning is written in seconds; the simulation counts whole ticks.
 export function ticksIn(seconds: number) {
   return Math.round((seconds * 1000) / tickMs);
@@ -79,8 +86,11 @@ export type Event = { tick: number } & (
     }
   | { type: "breach"; id: number; health: number }
   | { type: "heal"; health: number }
-  | { type: "potionUsed"; command: Stamped }
-  | { type: "consumableUsed"; card: CardId; command: Stamped }
+  | { type: "directivesChanged"; command: Stamped }
+  | { type: "directiveFired"; row: number; action: Action }
+  | { type: "rejected"; row: number; command?: never }
+  | { type: "potionUsed"; command?: Stamped }
+  | { type: "consumableUsed"; card: CardId; command?: Stamped }
   | { type: "kill"; id: number }
   | {
       type: "waveCleared";
@@ -106,10 +116,12 @@ export type Event = { tick: number } & (
   | { type: "autoCast"; card: CardId; on: boolean; command: Stamped }
   | { type: "blast"; id: number; damage: number; remainingHp: number }
   | { type: "purchase"; price: number; balance: number; command: Stamped }
-  | { type: "restart" | "targeted" | "rejected"; command: Stamped }
+  | { type: "targeted"; command?: Stamped }
+  | { type: "restart" | "rejected"; command: Stamped }
 );
 export type Meta = {
   clears: number;
+  directives: Directive[];
   highestTier: number;
   maxSpeed: number;
   essence: number;
@@ -201,7 +213,12 @@ export type Snapshot = Optional<
   enemies: Optional<Enemy, "traits">[];
   meta: Optional<
     Meta,
-    "range" | "maxHealth" | "maxSpeed" | "highestTier" | "collection"
+    | "range"
+    | "maxHealth"
+    | "maxSpeed"
+    | "highestTier"
+    | "collection"
+    | "directives"
   >;
 };
 // Save data retains the full combat state. Players see only revealed systems.
@@ -210,6 +227,7 @@ function snapshot(state: State): Snapshot {
   const { clears, highestTier } = state.meta;
   // Signals are the simulation's own tally; players see only the Traits.
   delete view.signals;
+  if (clears < milestones.directives) delete view.meta.directives;
   if (highestTier === 1) {
     delete view.tier;
     delete view.meta.highestTier;
@@ -280,16 +298,14 @@ function enemyStats(
   return { hp: hp + extraHp, speed: speed + 6 * block };
 }
 type Command =
+  | Action
+  | { type: "setDirectives"; directives: Directive[] }
   | { type: "upgrade"; stat: PermanentStat }
   | { type: "restart"; tier?: number }
   | { type: "buy"; stat: Stat }
   | { type: "buyPotion" }
-  | { type: "usePotion" }
-  | { type: "useConsumable"; card: CardId }
-  | { type: "target"; priority: TargetingPriority }
   | { type: "buyCard"; card: CardId }
   | { type: "pick"; card: CardId }
-  | { type: "cast"; card: CardId }
   | { type: "autoCast"; card: CardId; on: boolean };
 type Stamped = Command & { boundary: number; sequence: number };
 type Save = {
@@ -307,6 +323,7 @@ export function create(
   seed: number,
   meta: Meta = {
     clears: 0,
+    directives: [],
     highestTier: 1,
     maxSpeed: baseMaxSpeed,
     essence: 0,
@@ -416,7 +433,7 @@ export function restore(save: Save) {
     if ("heal" in card) healTower(card.heal);
     state.enemies = state.enemies.filter((e) => e.hp > 0);
   }
-  // A click passes its command; an Ability firing on its own does not.
+  // Only external commands carry replay stamps.
   function cast(ability: Ability, command?: Stamped) {
     const id = ability.card;
     const card = cards[id];
@@ -426,13 +443,115 @@ export function restore(save: Save) {
     events.push({ type: "cast", card: id, auto: !command, tick, command });
     unleash(card);
   }
-  function apply(command: Stamped) {
-    if (command.type === "cast" && state.phase === "running") {
-      const ability = held(command.card);
+  function perform(action: Action, command?: Stamped) {
+    if (action.type === "cast" && state.phase === "running") {
+      const ability = held(action.card);
       if (ability?.cooldown === 0) {
         cast(ability, command);
-        return;
+        return true;
       }
+    }
+    if (
+      action.type === "usePotion" &&
+      state.meta.clears >= milestones.potions &&
+      state.phase === "running" &&
+      state.potions.held > 0 &&
+      state.health < state.shop.maxHealth.value
+    ) {
+      state.potions.held--;
+      events.push({ type: "potionUsed", tick: state.tick, command });
+      healTower(potion.heal);
+      return true;
+    }
+    if (action.type === "useConsumable" && state.phase === "running") {
+      const held = stock(action.card);
+      const full = state.health >= state.shop.maxHealth.value;
+      if (held?.held && !(full && heals(cards[held.card]))) {
+        held.held--;
+        const tick = state.tick;
+        events.push({ type: "consumableUsed", card: held.card, tick, command });
+        unleash(cards[held.card]);
+        return true;
+      }
+    }
+    if (
+      action.type === "target" &&
+      state.meta.clears >= milestones.targeting &&
+      state.phase === "running" &&
+      targetingPriorities.includes(action.priority)
+    ) {
+      state.targeting = action.priority;
+      events.push({ type: "targeted", tick: state.tick, command });
+      return true;
+    }
+
+    return false;
+  }
+  function matches(condition: Condition) {
+    switch (condition.type) {
+      case "health":
+        return (
+          state.health * 100 <= condition.percent * state.shop.maxHealth.value
+        );
+      case "wave":
+        return state.wave >= condition.wave;
+      case "ready":
+        return held(condition.card)?.cooldown === 0;
+      case "cooling":
+        return (held(condition.card)?.cooldown ?? 0) > 0;
+    }
+  }
+  // A Wave can begin with an empty field before its first group spawns.
+  function hasTarget(action: Action) {
+    if (action.type !== "cast" && action.type !== "useConsumable") return true;
+    const card = cards[action.card];
+    if (!("damage" in card)) return true;
+    const radius = "radius" in card ? card.radius : Infinity;
+    return state.enemies.some(
+      (enemy) => enemy.hp > 0 && enemy.distance <= radius,
+    );
+  }
+  function evaluateDirectives(targetChosen: boolean) {
+    if (state.meta.clears < milestones.directives) return;
+    for (const [index, rule] of state.meta.directives.entries()) {
+      if (!rule.enabled || !matches(rule.condition)) continue;
+      const { action } = rule;
+      // The first matching priority owns targeting, even when already selected.
+      const conflict =
+        action.type === "target" &&
+        (targetChosen || state.targeting === action.priority);
+      if (action.type === "target") targetChosen = true;
+      const row = index + 1,
+        tick = state.tick;
+      if (!conflict && hasTarget(action) && perform(action))
+        events.push({
+          type: "directiveFired",
+          row,
+          action: copy(action),
+          tick,
+        });
+      else events.push({ type: "rejected", row, tick });
+    }
+  }
+  function apply(command: Stamped) {
+    if (
+      command.type === "setDirectives" &&
+      state.meta.clears >= milestones.directives &&
+      validDirectives(command.directives, totalWaves)
+    ) {
+      state.meta.directives = copy(command.directives);
+      events.push({ type: "directivesChanged", tick: state.tick, command });
+      return;
+    }
+    if (
+      command.type === "cast" ||
+      command.type === "usePotion" ||
+      command.type === "useConsumable" ||
+      command.type === "target"
+    ) {
+      if (!perform(command, command))
+        events.push({ type: "rejected", tick: state.tick, command });
+      return;
     }
     if (
       command.type === "autoCast" &&
@@ -532,29 +651,6 @@ export function restore(save: Save) {
       return;
     }
     if (
-      command.type === "usePotion" &&
-      state.meta.clears >= milestones.potions &&
-      state.phase === "running" &&
-      state.potions.held > 0 &&
-      state.health < state.shop.maxHealth.value
-    ) {
-      state.potions.held--;
-      events.push({ type: "potionUsed", tick: state.tick, command });
-      healTower(potion.heal);
-      return;
-    }
-    if (command.type === "useConsumable" && state.phase === "running") {
-      const held = stock(command.card);
-      const full = state.health >= state.shop.maxHealth.value;
-      if (held?.held && !(full && heals(cards[held.card]))) {
-        held.held--;
-        const tick = state.tick;
-        events.push({ type: "consumableUsed", card: held.card, tick, command });
-        unleash(cards[held.card]);
-        return;
-      }
-    }
-    if (
       command.type === "upgrade" &&
       between() &&
       permanentStats.includes(command.stat)
@@ -572,16 +668,6 @@ export function restore(save: Save) {
         });
         return;
       }
-    }
-    if (
-      command.type === "target" &&
-      state.meta.clears >= milestones.targeting &&
-      state.phase === "running" &&
-      targetingPriorities.includes(command.priority)
-    ) {
-      state.targeting = command.priority;
-      events.push({ type: "targeted", tick: state.tick, command });
-      return;
     }
     if (
       command.type !== "restart" ||
@@ -604,7 +690,11 @@ export function restore(save: Save) {
     for (const ability of state.abilities)
       ability.cooldown = Math.max(0, ability.cooldown - 1);
     for (const command of pending) apply(command);
+    const manualTarget = pending.some(
+      (c) => c.type === "target" && targetingPriorities.includes(c.priority),
+    );
     pending = [];
+    evaluateDirectives(manualTarget);
     // Abilities set to fire on their own act after external commands.
     for (const ability of state.abilities)
       if (ability.auto && ability.cooldown === 0) cast(ability);
@@ -788,7 +878,11 @@ export function restore(save: Save) {
       };
     },
     submit(input: Command) {
-      const command = { ...input, boundary: state.tick, sequence: sequence++ };
+      const command = {
+        ...(input.type === "setDirectives" ? copy(input) : input),
+        boundary: state.tick,
+        sequence: sequence++,
+      };
       if (state.phase === "running") pending.push(command);
       else apply(command);
     },
