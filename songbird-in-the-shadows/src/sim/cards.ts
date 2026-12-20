@@ -1,5 +1,6 @@
 // Effects change how the Tower fights; Abilities act on a cooldown, when clicked
-// or on their own; Boosts raise a Shop stat by more than a purchase.
+// or on their own; Boosts raise a Shop stat by more than a purchase;
+// Consumables are held, like Potions, until the player uses one.
 export const cards = {
   piercing: {
     kind: "effect",
@@ -79,6 +80,27 @@ export const cards = {
     stat: "maxHealth",
     amount: 30,
     price: 8,
+  },
+  firepot: {
+    kind: "consumable",
+    name: "Firepot",
+    text: "Single use: 6 damage to every Enemy on the battlefield.",
+    price: 10,
+    damage: 6,
+  },
+  frostFlask: {
+    kind: "consumable",
+    name: "Frost flask",
+    text: "Single use: every Enemy stops for 8 s.",
+    price: 10,
+    seconds: 8,
+  },
+  draught: {
+    kind: "consumable",
+    name: "Mending draught",
+    text: "Single use: restore 60 health.",
+    price: 10,
+    amount: 60,
   },
 } as const;
 export type CardId = keyof typeof cards;

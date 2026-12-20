@@ -48,6 +48,7 @@ export type Event = { tick: number } & (
   | { type: "breach"; id: number; health: number }
   | { type: "heal"; health: number }
   | { type: "potionUsed"; command: Stamped }
+  | { type: "consumableUsed"; card: CardId; command: Stamped }
   | { type: "kill"; id: number }
   | {
       type: "waveCleared";
@@ -120,6 +121,7 @@ function initial(seed: number, meta: Meta, tier: number) {
       attackSpeed: { value: 2, step: 0.25, price: 3 },
     },
     potions: { held: 0, price: potion.startPrice },
+    consumables: [] as { card: CardId; held: number }[],
     enemies: [] as Enemy[],
     cooldown: 0,
     shots: 0,
@@ -165,6 +167,7 @@ type Command =
   | { type: "buy"; stat: Stat }
   | { type: "buyPotion" }
   | { type: "usePotion" }
+  | { type: "useConsumable"; card: CardId }
   | { type: "target"; priority: TargetingPriority }
   | { type: "buyCard"; card: CardId }
   | { type: "pick"; card: CardId }
@@ -215,11 +218,18 @@ export function restore(save: Save) {
       state.shop[card.stat].value += card.amount;
       if (card.stat === "maxHealth") state.health += card.amount;
     }
+    if (card.kind === "consumable") {
+      const stock = state.consumables.find((c) => c.card === id);
+      if (stock) stock.held++;
+      else state.consumables.push({ card: id, held: 1 });
+    }
   }
   function openDraft(tick: number) {
     // Effects and Abilities already taken this Run are not offered again.
+    const repeatable = (id: CardId) =>
+      cards[id].kind === "boost" || cards[id].kind === "consumable";
     const eligible = state.deck.filter(
-      (id) => cards[id].kind === "boost" || !state.cards.includes(id),
+      (id) => repeatable(id) || !state.cards.includes(id),
     );
     const offer: CardId[] = [];
     while (offer.length < draftSize && eligible.length) {
@@ -378,6 +388,31 @@ export function restore(save: Save) {
       events.push({ type: "potionUsed", tick: state.tick, command });
       healTower(potion.heal);
       return;
+    }
+    if (command.type === "useConsumable" && state.phase === "running") {
+      const stock = state.consumables.find((c) => c.card === command.card);
+      // A healing Consumable is kept, like a Potion, while health is full.
+      const wasted =
+        command.card === "draught" &&
+        state.health >= state.shop.maxHealth.value;
+      if (stock?.held && !wasted) {
+        stock.held--;
+        const tick = state.tick;
+        events.push({
+          type: "consumableUsed",
+          card: stock.card,
+          tick,
+          command,
+        });
+        if (stock.card === "firepot")
+          for (const enemy of state.enemies)
+            if (enemy.hp > 0) strike(enemy, cards.firepot.damage, "blast");
+        if (stock.card === "frostFlask")
+          state.frozen = ticksIn(cards.frostFlask.seconds);
+        if (stock.card === "draught") healTower(cards.draught.amount);
+        state.enemies = state.enemies.filter((e) => e.hp > 0);
+        return;
+      }
     }
     if (
       command.type === "upgrade" &&

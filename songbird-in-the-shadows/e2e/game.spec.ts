@@ -577,6 +577,58 @@ test("pick an Ability, cast it by click, watch its cooldown, then let it fire on
   ).toBeChecked();
 });
 
+test("pick a Consumable in a Draft and use it like a Potion", async ({
+  page,
+}) => {
+  const meta = {
+    highestTier: 1,
+    essence: 0,
+    maxHealth: 0,
+    range: 0,
+    maxSpeed: 2,
+    collection: ["firepot"] as CardId[],
+  };
+  await page.goto(url(4174));
+  await page.evaluate(
+    (meta) =>
+      localStorage.setItem(
+        "songbird:progress",
+        JSON.stringify({ version: 5, revision: 1, meta }),
+      ),
+    meta,
+  );
+  await page.reload();
+  await page.waitForFunction(() => !!window.songbird);
+  const expected = create(testSeed, meta);
+  const step = async (ticks: number) => {
+    expected.advance(ticks);
+    const actual = await page.evaluate((t) => {
+      window.songbird.advance(t);
+      return [window.songbird.snapshot(), window.songbird.drainEvents()];
+    }, ticks);
+    expect(actual).toEqual([expected.snapshot(), expected.drainEvents()]);
+    return actual[1] as { type: string }[];
+  };
+  await step(20000);
+  const consumables = page.getByRole("group", { name: "Consumables" });
+  await expect(consumables).toBeHidden();
+  await page
+    .getByRole("group", { name: "Draft" })
+    .getByRole("button", { name: /Firepot/ })
+    .click();
+  expected.submit({ type: "pick", card: "firepot" });
+  await step(200);
+  const use = consumables.getByRole("button", { name: /Use Firepot/ });
+  await expect(use).toContainText("1 held");
+  await use.click();
+  expected.submit({ type: "useConsumable", card: "firepot" });
+  const events = await step(1);
+  expect(events[0]).toMatchObject({ type: "consumableUsed" });
+  expect(events.some((e) => e.type === "blast")).toBe(true);
+  await expect(use).toContainText("0 held");
+  await expect(use).toBeDisabled();
+});
+
 for (const speed of [1, 4]) {
   test(`the Boss survives the first 12 game seconds at ${speed}×`, async ({
     page,

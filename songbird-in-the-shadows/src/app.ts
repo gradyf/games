@@ -140,6 +140,9 @@ export function startDriver(
     usePotion() {
       play({ type: "usePotion" });
     },
+    useConsumable(card: CardId) {
+      play({ type: "useConsumable", card });
+    },
     target(priority: TargetingPriority) {
       play({ type: "target", priority });
     },
