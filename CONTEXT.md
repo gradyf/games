@@ -52,7 +52,7 @@ A moment in a Run where three Cards are drawn at random from the player's Deck a
 _Avoid_: Card pick, reward choice
 
 **Shop**:
-Where the player spends Gold during a Run on repeatable Tower stat increases (damage, attack speed, range, health, regeneration) and Potions. Always the same options; purchases last only for that Run.
+Where the player spends Gold during a Run on repeatable Tower stat increases (damage, Boss bonus, attack speed, range, health, regeneration) and Potions. Always the same options; purchases last only for that Run.
 _Avoid_: Store, market
 
 **Potion**:

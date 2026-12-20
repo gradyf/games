@@ -4,6 +4,7 @@ import { runHistory, downloadHistory } from "./history";
 import {
   cards,
   cardIds,
+  essenceThroughWave,
   permanentStats,
   upgradePrice,
   upgradeStep,
@@ -30,10 +31,17 @@ const get = (selector: string) =>
 const progressStore = openProgress(await browserProgress());
 const form = document.querySelector<HTMLFormElement>("#start")!;
 const tier = document.querySelector<HTMLInputElement>("#tiers input")!;
+function showPayout() {
+  get("#payout").textContent = tier.validity.valid
+    ? `${essenceThroughWave(tier.valueAsNumber, totalWaves)} Essence for a complete Run`
+    : "Choose an unlocked Tier";
+}
+tier.oninput = showPayout;
 function offerTiers(highest: number, selected: number) {
   get("#tiers").hidden = highest === 1;
   tier.max = String(highest);
   tier.value = String(selected);
+  showPayout();
   get("#unlocked").textContent = " of " + highest + " unlocked";
 }
 const store = browserHistory();
@@ -69,20 +77,41 @@ const history = runHistory(app, store, historyWarning);
 get("#export").onclick = () => history.download();
 const labels: Record<Stat, string> = {
   damage: "Damage",
+  bossDamage: "Boss bonus",
   attackSpeed: "Attack speed",
   range: "Range",
   maxHealth: "Max health",
   regeneration: "Regeneration",
 };
+const glyphs: Record<Stat, string> = {
+  damage: "M4 20L16 8M7 13l5 5M9 11L18 2l4-1-1 5-9 9M3 18l3 3",
+  bossDamage: "M3 8l5 4 4-8 4 8 5-4-2 10H5zM6 21h12",
+  attackSpeed: "M13 2L4 14h7l-1 8 10-13h-8z",
+  range: "M12 4a8 8 0 1 0 .01 0M12 1v6M12 17v6M1 12h6M17 12h6M11 12h2",
+  maxHealth: "M12 21L3 12C-2 4 7 1 12 7c5-6 14-3 9 5z",
+  regeneration:
+    "M4 9a8 8 0 0 1 15-1l2 2m0-6v6h-6M20 15a8 8 0 0 1-15 1l-2-2m0 6v-6h6M12 9v6M9 12h6",
+};
+const marks = Array.from({ length: totalWaves }, () =>
+  get("#track").appendChild(document.createElement("i")),
+);
+marks[0].className = "active";
 const offers = (Object.keys(labels) as Stat[]).map((stat) => {
   const button = document.createElement("button");
   const detail = document.createElement("span");
   const cost = document.createElement("b");
-  button.append(labels[stat], cost, detail);
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(icon.namespaceURI, "path");
+  path.setAttribute("d", glyphs[stat]);
+  icon.append(path);
+  button.append(icon, labels[stat], cost, detail);
   button.disabled = true;
   button.onclick = () => app.buy(stat);
   get("#offers").append(button);
   function format(value: number) {
+    if (stat === "bossDamage") return "+" + value + " per hit";
     if (stat === "attackSpeed") return value.toFixed(2) + " /s";
     if (stat === "regeneration") return value.toFixed(1) + " HP/s";
     return String(value);
@@ -122,12 +151,20 @@ function showTargeting(state: Snapshot, catchingUp: boolean) {
 }
 const upgrades = permanentStats.map((stat) => {
   const button = document.createElement("button");
+  const name = document.createElement("span");
+  const hint = document.createElement("small");
+  hint.textContent = {
+    maxHealth: "Survive more breaches before your first Draft.",
+    range: "Reach Enemies sooner and fire earlier.",
+    maxSpeed: "Cycle speeds without changing combat.",
+  }[stat];
+  button.append(name, hint);
   button.onclick = () => app.upgrade(stat);
   get("#upgrades").append(button);
   return ({ meta }: Snapshot) => {
     const price = upgradePrice(meta, stat);
     if (price === undefined) {
-      button.textContent = `${meta.maxSpeed}× game speed unlocked`;
+      name.textContent = `${meta.maxSpeed}× game speed unlocked`;
       button.disabled = true;
       return;
     }
@@ -135,7 +172,7 @@ const upgrades = permanentStats.map((stat) => {
       stat === "maxSpeed"
         ? `Unlock ${meta.maxSpeed + 1}× game speed`
         : `Permanent ${labels[stat].toLowerCase()} +${upgradeStep}`;
-    button.textContent = `${title} · ${price} Essence`;
+    name.textContent = `${title} · ${price} Essence`;
     button.disabled = meta.essence < price;
   };
 });
@@ -258,6 +295,30 @@ function create(this: Phaser.Scene) {
       const progress = current.wave + " / " + totalWaves;
       get(".wave span").textContent = waveName;
       get(".wave strong").textContent = progress;
+      if (
+        last.wave !== current.wave ||
+        last.phase !== current.phase ||
+        current.tick === 0
+      ) {
+        marks.forEach(
+          (mark, i) =>
+            (mark.className =
+              i + 1 < current.wave || current.phase === "won"
+                ? "cleared"
+                : i + 1 === current.wave
+                  ? "active"
+                  : ""),
+        );
+      }
+      const boss = current.enemies.find((e) => e.boss);
+      get("#boss").hidden = !boss || current.phase !== "running";
+      if (boss) {
+        get("#boss span").textContent = `Boss · ${boss.hp} / ${boss.maxHp}`;
+        const meter =
+          document.querySelector<HTMLProgressElement>("#boss progress")!;
+        meter.max = boss.maxHp;
+        meter.value = boss.hp;
+      }
       get("section small").textContent = waveName + " " + progress;
       get("#warning").textContent = app.saveWarning();
       get("#essence").textContent = String(current.meta.essence);
@@ -281,8 +342,9 @@ function create(this: Phaser.Scene) {
       showAbilities(current, catchingUp);
       const max = current.shop.maxHealth.value;
       get("#health").textContent = current.health + " / " + max;
-      document.querySelector("progress")!.max = max;
-      document.querySelector("progress")!.value = current.health;
+      document.querySelector<HTMLProgressElement>("#hp")!.max = max;
+      document.querySelector<HTMLProgressElement>("#hp")!.value =
+        current.health;
       get("#kills").textContent = String(current.kills);
       get("section").hidden = !ended;
       get("h2").textContent =

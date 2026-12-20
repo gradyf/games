@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { driver } from "../src/app";
+import { openProgress } from "../src/progress";
+import { driver, startDriver } from "../src/app";
 
 const key = "songbird:progress";
 function memory() {
@@ -81,4 +82,31 @@ test("failed writes warn the player and leave saved progress intact", () => {
   app.upgrade("range");
   expect(app.saveWarning()).toContain("saved");
   expect(driver(6, true, storage).snapshot().meta.essence).toBe(19);
+});
+
+test("Tier 6 saves its first extra Essence once after four clears", () => {
+  const storage = memory();
+  storage.setItem(
+    key,
+    JSON.stringify({
+      version: 5,
+      revision: 1,
+      meta: {
+        highestTier: 6,
+        range: 1,
+        maxHealth: 1,
+        essence: 23,
+        maxSpeed: 4,
+        collection: [],
+      },
+    }),
+  );
+  const app = startDriver(1, true, openProgress(storage), 6);
+  app.advance(2100);
+  expect(app.snapshot()).toMatchObject({ wave: 5, earned: 5 });
+  app.advance(1);
+  expect(driver(2, true, storage).snapshot()).toMatchObject({
+    earned: 0,
+    meta: { essence: 28 },
+  });
 });
