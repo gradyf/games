@@ -363,7 +363,8 @@ aside button:disabled b {
   color: #c0d0df;
   font: 13px system-ui;
 }
-#potions {
+#potions,
+#consumables {
   margin-top: 12px;
 }
 #abilities {
@@ -567,6 +568,7 @@ header .count strong {
   line-height: 1.5;
 }
 .cards[hidden],
+#consumables[hidden],
 #abilities[hidden] {
   display: none;
 }

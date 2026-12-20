@@ -5,6 +5,7 @@ import {
   cards,
   cardIds,
   essenceThroughWave,
+  heals,
   permanentStats,
   upgradePrice,
   upgradeStep,
@@ -140,6 +141,36 @@ function showPotions(state: Snapshot, catchingUp: boolean) {
   usePotion.disabled =
     busy || !held || state.health >= state.shop.maxHealth.value;
 }
+// Consumables from Drafts are held and used the same way as Potions.
+const consumableButtons = new Map<CardId, HTMLButtonElement>();
+function showConsumables(state: Snapshot, catchingUp: boolean) {
+  const panel = get("#consumables");
+  panel.hidden = !state.consumables.length;
+  const busy = catchingUp || state.phase !== "running";
+  for (const { card, held } of state.consumables) {
+    let button = consumableButtons.get(card);
+    if (!button) {
+      button = document.createElement("button");
+      button.append(
+        "Use " + cards[card].name + " ",
+        document.createElement("b"),
+      );
+      button.onclick = () => app.useConsumable(card);
+      consumableButtons.set(card, button);
+    }
+    button.querySelector("b")!.textContent = held + " held";
+    const full = state.health >= state.shop.maxHealth.value;
+    button.disabled = busy || !held || (full && heals(cards[card]));
+  }
+  const shown = state.consumables.map(({ card }) =>
+    consumableButtons.get(card)!,
+  );
+  if (
+    shown.length !== panel.children.length ||
+    shown.some((button, i) => panel.children[i] !== button)
+  )
+    panel.replaceChildren(...shown);
+}
 const targetingLabels: Record<TargetingPriority, string> = {
   nearest: "Nearest",
   strongest: "Strongest",
@@ -199,9 +230,12 @@ function cardButton(id: CardId) {
   const kind = document.createElement("em");
   const text = document.createElement("span");
   name.textContent = card.name;
-  kind.textContent = { effect: "Effect", ability: "Ability", boost: "Boost" }[
-    card.kind
-  ];
+  kind.textContent = {
+    effect: "Effect",
+    ability: "Ability",
+    boost: "Boost",
+    consumable: "Consumable",
+  }[card.kind];
   text.textContent = card.text;
   button.append(name, kind, text);
   return button;
@@ -355,6 +389,7 @@ function create(this: Phaser.Scene) {
       get("#gold").textContent = String(current.gold);
       for (const update of offers) update(current, catchingUp);
       showPotions(current, catchingUp);
+      showConsumables(current, catchingUp);
       showTargeting(current, catchingUp);
       showAbilities(current, catchingUp);
       const max = current.shop.maxHealth.value;
