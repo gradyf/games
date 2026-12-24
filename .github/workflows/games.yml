@@ -30,6 +30,43 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: site
+  aom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.6.1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Godot, its export templates and a virtual display
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable"
+          curl -sfL --retry 3 -o /tmp/godot.zip "${base}_linux.x86_64.zip" &
+          curl -sfL --retry 3 -o /tmp/templates.zip "${base}_export_templates.tpz"
+          wait %1
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo mv /tmp/godot/Godot_v* /usr/local/bin/godot
+          to="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p "$to"
+          unzip -qj /tmp/templates.zip templates/version.txt 'templates/linux_*.x86_64' templates/macos.zip -d "$to"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0
+      - run: godot --headless --path AoM --import
+      - name: Rules tests
+        run: AoM/tests/all.sh
+      - name: Controls and screen tests
+        run: AoM/tests/ui.sh
+      - name: Build for Steam Deck and Mac
+        run: AoM/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AoM-steam-deck
+          path: AoM/build/AoM-steam-deck.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AoM-mac
+          path: AoM/build/AoM-mac.zip
+
   issues:
     # Every issue a PR closes must be in the agent queue.
     if: github.event_name == 'pull_request'
@@ -73,7 +110,7 @@ jobs:
         id: deployment
 
   approve-and-merge:
-    needs: [check, issues]
+    needs: [check, aom, issues]
     if: >-
       github.event_name == 'pull_request' &&
       github.repository == 'gradyf/games' &&
